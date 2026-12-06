@@ -1,15 +1,15 @@
 format = 4
-id = "github.com/Long-Zixuan/TwilightForest-LeviLamina"
+id = "github.com/Long-Zixuan/Twilightforest-LeviLamina"
 version = "1.0.0"
 
 [info]
 name = "Twilight Forest"
-description = "Twilight Forest portal creation logic (diamond into a 2x2 water pool) ported to Bedrock, with a flat Twilight dimension"
-tags = ["portal", "dimension", "twilightforest", "client"]
-logo = "https://raw.githubusercontent.com/Long-Zixuan/TwilightForest-LeviLamina/main/pack_icon.png"
+description = "The Twilight Forest for Bedrock Edition!"
+tags = ["twilightforest", "dimension", "portal", "client"]
+logo = "https://raw.githubusercontent.com/Long-Zixuan/Twilightforest-LeviLamina/main/icon.png"
 
 # Client-side mod: installed by LeviLauncher into the instance's mods/ directory.
-[[variants."" ]]
+[[variants.""]]
 side = "client"
 platform = "win-x64"
 

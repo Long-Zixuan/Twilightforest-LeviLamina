@@ -56,4 +56,7 @@ bool dimensionAvailable(Level& level);
 // 每个玩家每 tick 调用：掉落物建门 + 站在门里传送
 void onPlayerTick(Level& level, Player& player, uint64_t tick, bool allowCreate);
 
+// 每个 level tick 调用一次：暮色次元锁夜
+void updateTwilightNight(Level& level);
+
 } // namespace twilightforest

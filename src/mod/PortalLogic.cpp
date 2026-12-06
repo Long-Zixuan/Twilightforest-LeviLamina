@@ -3,11 +3,15 @@
 #include "mod/TwilightForest.h"
 #include "mod/WorldGen.h"
 
+#include "mc/deps/core/math/Vec2.h"
 #include "mc/deps/core/math/Vec3.h"
 #include "mc/deps/core/string/HashedString.h"
 #include "mc/deps/shared_types/legacy/LevelSoundEvent.h"
 #include "mc/platform/UUID.h"
 #include "mc/world/actor/Actor.h"
+#include "mc/world/actor/ActorDefinitionIdentifier.h"
+#include "mc/world/actor/ActorFactory.h"
+#include "mc/deps/ecs/gamerefs_entity/GameRefsEntity.h"
 #include "mc/world/actor/ActorType.h"
 #include "mc/world/actor/item/ItemActor.h"
 #include "mc/world/actor/player/Player.h"
@@ -173,6 +177,7 @@ struct PlayerState {
     // 传送请求发出后的追踪：确认是否真的换过次元
     bool          pending      = false;
     bool          pendingMoved = false;
+    int           arrivedTicks = 0;
     DimensionType pendingDest{0};
     Vec3          pendingPos{};
     int           pendingTicks = 0;
@@ -253,13 +258,55 @@ int topSolidY(BlockSource& src, int x, int z, int fromY, int minY) {
     return minY;
 }
 
+// 主世界落地用：从高空往下找"真正的地面"，跳过树干/树叶/水，
+// 免得把回程门搭在树顶或者水面上。
+int topGroundY(BlockSource& src, int x, int z) {
+    for (int y = 320; y >= -64; --y) {
+        Block const& b    = src.getBlock(BlockPos{x, y, z});
+        auto const&  name = b.getTypeName();
+
+        if (b.isAir() || name == "minecraft:water" || name == "minecraft:flowing_water") {
+            continue;
+        }
+        if (name.find("_log") != std::string::npos || name.find("_wood") != std::string::npos
+            || name.find("_leaves") != std::string::npos || name.find("stripped_") != std::string::npos
+            || name.find("_planks") != std::string::npos || name == "minecraft:vine") {
+            continue; // 树上的东西不算地面
+        }
+        return y;
+    }
+    return -64;
+}
+
 // ---------------------------------------------------------------- 闪电特效
+// 和 Java 版一样：开门时打一道闪电。雷声用原版音效，闪电本身用原版
+// minecraft:lightning_bolt 实体生成；抬到门上方 5 格，视觉上就是劈在门口，
+// 又不会把草地烧着、也不会误伤站在旁边的玩家（TF 默认就是纯视觉闪电）。
 void causeLightning(Dimension& dim, BlockPos const& pos) {
-    auto& level = sourceOf(dim).getLevel();
-    Vec3  at{static_cast<float>(pos.x) + 0.5f, static_cast<float>(pos.y), static_cast<float>(pos.z) + 0.5f};
+    BlockSource& src   = sourceOf(dim);
+    Level&       level = src.getLevel();
+    Vec3 const   at{static_cast<float>(pos.x) + 0.5f, static_cast<float>(pos.y), static_cast<float>(pos.z) + 0.5f};
 
     level.playSound(SharedTypes::Legacy::LevelSoundEvent::Thunder, at, 1.0f, 1.0f);
-    // 暮色森林默认 destructivePortalLightning = true，即"只有视觉效果"的闪电
+
+    Vec3 const                      boltPos{at.x, at.y + 5.0f, at.z};
+    ActorDefinitionIdentifier const id{"minecraft:lightning_bolt"};
+
+    auto& factory = level.getActorFactory();
+
+    if (auto entity = factory.createSpawnedActor(id, nullptr, boltPos, Vec2{0.0f, 0.0f})) {
+        level.addEntity(src, std::move(entity));
+    } else if (auto alt = factory.createActor("spawn", id, nullptr, boltPos, Vec2{0.0f, 0.0f})) {
+        level.addEntity(src, std::move(alt));
+    } else {
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            TwilightForest::getInstance().getSelf().getLogger().warn("生成闪电实体失败（会只有雷声）");
+        }
+    }
+    // 自定义闪电粒子（资源包 particles/lightning_bolt.json）—— 一定看得见的竖向电弧
+    level.spawnParticleEffect("twilightforest:lightning_bolt", at, &dim);
     level.spawnParticleEffect("minecraft:basic_flame_particle", at, &dim);
 }
 
@@ -492,8 +539,10 @@ std::optional<BlockPos> findExistingPortal(BlockSource& src, int centerX, int ce
     for (int y = yFrom; y >= yTo; --y) {
         for (int dx = -16; dx <= 16; ++dx) {
             for (int dz = -16; dz <= 16; ++dz) {
-                if (isPortalBlock(src.getBlock(BlockPos{centerX + dx, y, centerZ + dz}))) {
-                    return BlockPos{centerX + dx, y, centerZ + dz};
+                BlockPos const pos{centerX + dx, y, centerZ + dz};
+                if (isPortalBlock(src.getBlock(pos))
+                    && src.getBlock(BlockPos{pos.x, pos.y + 1, pos.z}).isAir()) {
+                    return pos;
                 }
             }
         }
@@ -524,17 +573,25 @@ void teleportPlayer(Level& level, Player& player, PlayerState& state, DimensionT
     std::optional<BlockPos> portalPos;
 
     if (destIsTwilight) {
-        // 先把落点区块铺出来（含地形与植被），免得掉进虚空
-        worldgen::ensureChunk(*destDim, x >> 4, z >> 4);
-        worldgen::ensureAround(*destDim, BlockPos{x, kFlatStandY, z}, 2);
+        int const surfaceY = worldgen::surfaceY(x, z) + 1;
 
-        portalPos = findExistingPortal(src, x, z, kFlatStandY + 4, kFlatBedrockY);
+        worldgen::ensureChunk(*destDim, x >> 4, z >> 4);
+        worldgen::ensureAround(*destDim, BlockPos{x, surfaceY, z}, 2);
+
+        portalPos = findExistingPortal(src, x, z, surfaceY + 6, kFlatBedrockY);
         if (!portalPos.has_value()) {
-            portalPos = makePortalAt(src, BlockPos{x, kFlatStandY, z});
+            portalPos = makePortalAt(src, BlockPos{x, surfaceY, z});
         }
     } else {
-        int const surface = topSolidY(src, x, z, 320, -64);
-        portalPos         = findExistingPortal(src, x, z, surface + 2, surface - 4);
+        // 先把目标区块拉起来，否则 getBlock 全是空气 → 地表会被算成 -64（也就是基岩层）
+        src.getChunkAt(BlockPos{x, 64, z});
+
+        int surface = topGroundY(src, x, z);
+        if (surface <= kFlatBedrockY + 1) {
+            surface = 64; // 兜底：测量失败时就按海平面高度放
+        }
+
+        portalPos = findExistingPortal(src, x, z, surface + 3, surface - 6);
         if (!portalPos.has_value()) {
             portalPos = makePortalAt(src, BlockPos{x, surface + 1, z});
         }
@@ -543,9 +600,11 @@ void teleportPlayer(Level& level, Player& player, PlayerState& state, DimensionT
     BlockPos const target = *portalPos;
 
     auto const fromDimType = player.getDimensionId();
+    // +1：teleportTo 的坐标基准在不同版本里可能是脚部或碰撞箱中心，
+    // 抬高一格后再由 unstickPlayer 落到地面，保证不会嵌进传送门下面那块方块
     Vec3 const toLocation{
         static_cast<float>(target.x) + 0.5f,
-        static_cast<float>(target.y),
+        static_cast<float>(target.y) + 1.0f,
         static_cast<float>(target.z) + 0.5f
     };
 
@@ -648,25 +707,92 @@ void maintainTwilightDimension(Level& level, Player& player, DimensionType tfDim
 
     worldgen::ensureAround(*dim, feet, 1);
 
+    int const surfaceY = worldgen::surfaceY(feet.x, feet.z);
+
+    if (player.getPosition().y < static_cast<float>(surfaceY - 4)) {
+        player.teleportTo(Vec3{static_cast<float>(feet.x) + 0.5f, static_cast<float>(surfaceY + 1), static_cast<float>(feet.z) + 0.5f}, false, 0, 0, false);
+        player.sendMessage("§5[暮色森林] §7已把你拉回地面");
+    }
+
     // 诊断：地层没写进去时给出明确提示（只报一次）
     static bool warnedNoTerrain = false;
-    if (!warnedNoTerrain && feet.y >= kFlatBedrockY) {
+    if (!warnedNoTerrain) {
         BlockSource& src = sourceOf(*dim);
-        if (src.getBlock(BlockPos{feet.x, kFlatGrassY, feet.z}).isAir()) {
+        if (src.getBlock(BlockPos{feet.x, surfaceY, feet.z}).isAir()) {
             warnedNoTerrain = true;
             TwilightForest::getInstance().getSelf().getLogger().warn(
                 "暮色次元的地层没有写入成功（{} {}），setBlock 可能被引擎拒绝",
                 feet.x,
                 feet.z
             );
-            player.sendMessage("§5[暮色森林] §c地形没有生成成功，请把 LeviLamina 日志发我");
         }
     }
+}
 
-    if (player.getPosition().y < static_cast<float>(kFlatBedrockY + 1)) {
-        player.teleportTo(Vec3{static_cast<float>(feet.x) + 0.5f, static_cast<float>(kFlatStandY), static_cast<float>(feet.z) + 0.5f}, false, 0, 0, false);
-        player.sendMessage("§5[暮色森林] §7已把你拉回地面");
+// 落地后 6 秒内，如果附近没有传送门，就在玩家所在位置补建一座。
+// 传送前的建门可能因为目标区块没加载而失败；这一步是在区块一定加载的情况下补。
+// 落地后如果脚部还在固体方块里，就往上顶到空气为止
+void unstickPlayer(Level& level, Player& player) {
+    auto&        src  = sourceOf(player.getDimension());
+    BlockPos     feet = toBlockPos(player.getPosition());
+    BlockPos     p    = feet;
+
+    for (int i = 0; i < 40; ++i) {
+        Block const& blk = src.getBlock(p);
+        if (blk.isAir() || isPortalBlock(blk)) {
+            break;
+        }
+        ++p.y;
     }
+
+    if (p.y != feet.y) {
+        player.teleportTo(
+            Vec3{static_cast<float>(p.x) + 0.5f, static_cast<float>(p.y) + 0.1f, static_cast<float>(p.z) + 0.5f},
+            false,
+            0,
+            0,
+            false
+        );
+    }
+}
+
+void ensureArrivalPortal(Level& level, Player& player, PlayerState& state, DimensionType tfDim) {
+    if (state.arrivedTicks <= 0) {
+        return;
+    }
+    --state.arrivedTicks;
+
+    auto dimRef = level.getOrCreateDimension(player.getDimensionId());
+    auto dim    = dimRef.lock();
+    if (!dim) {
+        return;
+    }
+
+    BlockSource& src  = sourceOf(*dim);
+    BlockPos     feet = toBlockPos(player.getPosition());
+
+    if (findExistingPortal(src, feet.x, feet.z, feet.y + 4, feet.y - 10).has_value()) {
+        return; // 已经有门了
+    }
+
+    int targetY = 0;
+    if (player.getDimensionId() == tfDim) {
+        targetY = worldgen::surfaceY(feet.x, feet.z) + 1;
+    } else {
+        src.getChunkAt(BlockPos{feet.x, 64, feet.z});
+        int const s = topGroundY(src, feet.x, feet.z);
+        if (s <= kFlatBedrockY + 1) {
+            return; // 目标区块还没准备好，下个 tick 再试
+        }
+        targetY = s + 1;
+    }
+
+    makePortalAt(src, BlockPos{feet.x, targetY, feet.z});
+    TwilightForest::getInstance().getSelf().getLogger().info(
+        "在 {} 补建了传送门（次元 {}）",
+        feet.toString(),
+        static_cast<int>(player.getDimensionId())
+    );
 }
 
 } // namespace
@@ -710,6 +836,40 @@ bool portalBlockAvailable() { return blockById(kPortalBlockId) != nullptr; }
 
 bool dimensionAvailable(Level& level) { return twilightDimensionType(level).has_value(); }
 
+// 暮色次元锁夜：玩家在里面时把世界时间钉在夜里，离开时还原。
+// （基岩版没有"每个次元独立时间"，所以只能这样模拟）
+void updateTwilightNight(Level& level) {
+    auto tfDim = twilightDimensionType(level);
+    if (!tfDim.has_value()) {
+        return;
+    }
+
+    static bool active    = false;
+    static int  savedTime = 0;
+
+    int inDim = 0;
+    level.forEachPlayer([&](Player& p) {
+        if (p.getDimensionId() == *tfDim) {
+            ++inDim;
+        }
+        return true;
+    });
+
+    if (inDim > 0) {
+        if (!active) {
+            active    = true;
+            savedTime = level.getTime();
+        }
+        int const dayTime = level.getTime() % 24000;
+        if (dayTime < 15000 || dayTime > 22500) {
+            level.setTime(17500); // 深夜
+        }
+    } else if (active) {
+        active = false;
+        level.setTime(savedTime);
+    }
+}
+
 void onPlayerTick(Level& level, Player& player, uint64_t tick, bool allowCreate) {
     PlayerState& state = playerStates()[player.getUuid().asString()];
 
@@ -724,8 +884,10 @@ void onPlayerTick(Level& level, Player& player, uint64_t tick, bool allowCreate)
                 player.teleportTo(state.pendingPos, false, 0, 0, false);
                 state.pendingMoved = true;
             }
-            state.pending  = false;
-            state.cooldown = kReenterCooldown;
+            unstickPlayer(level, player);
+            state.pending      = false;
+            state.cooldown     = kReenterCooldown;
+            state.arrivedTicks = 120;
             player.sendMessage("§5[暮色森林] §a已到达");
         } else if (++state.pendingTicks == 20) {
             player.changeDimension(state.pendingDest); // 正式请求没生效时退回 Actor 级切换
@@ -743,6 +905,7 @@ void onPlayerTick(Level& level, Player& player, uint64_t tick, bool allowCreate)
 
     if (auto tfDim = twilightDimensionType(level); tfDim.has_value()) {
         maintainTwilightDimension(level, player, *tfDim);
+        ensureArrivalPortal(level, player, state, *tfDim);
     }
 }
 

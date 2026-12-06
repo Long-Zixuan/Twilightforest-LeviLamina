@@ -16,6 +16,9 @@ enum class Biome {
 
 Biome biomeAt(int blockX, int blockZ);
 
+// 该列的地表方块 Y（草方块所在层），由高度噪声决定，有山川起伏
+int surfaceY(int blockX, int blockZ);
+
 // 幂等：已经生成过的区块直接返回
 void ensureChunk(Dimension& dim, int chunkX, int chunkZ);
 

@@ -74,6 +74,9 @@ bool TwilightForest::enable() {
                 onPlayerTick(level, player, tick, true);
                 return true;
             });
+
+            // 暮色次元锁夜（玩家在次元里时把世界时间钉在夜里）
+            updateTwilightNight(level);
         }
     );
 

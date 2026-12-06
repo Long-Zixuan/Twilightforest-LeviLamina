@@ -5,13 +5,19 @@
 #      xmake f -c -y -p windows -a x64 -m release --target_type=client
 #      xmake
 #      powershell -NoProfile -ExecutionPolicy Bypass -File .\pack.ps1
+#      powershell -NoProfile -ExecutionPolicy Bypass -File .\pack.ps1 -WithSymbols
 #
 #  LeviLamina resolves a mod's pack folders as
 #      <mods>/<manifest.name>/behavior_packs/<pack>/manifest.json
 #      <mods>/<manifest.name>/resource_packs/<pack>/manifest.json
-#  so this script copies the two pack folders from the repo into exactly
-#  that layout, then zips the whole mod folder.
+#
+#  The release zip does NOT contain the .pdb (debug symbols are ~3.6 MB and
+#  only useful for reading crash stacks); pass -WithSymbols to include them.
 # ============================================================
+param(
+    [switch]$WithSymbols
+)
+
 $ErrorActionPreference = "Stop"
 
 $Root    = $PSScriptRoot
@@ -52,14 +58,26 @@ if (Test-Path -LiteralPath $LangDir) {
     Copy-Item -LiteralPath $LangDir -Destination $DestLang -Recurse -Force
 }
 
-# 4) Zip
+# 4) Stage the release content (pdb stripped unless -WithSymbols)
+$StageDir  = Join-Path $DistDir ".stage"
+$StageMod  = Join-Path $StageDir $ModName
+if (Test-Path -LiteralPath $StageDir) { Remove-Item -LiteralPath $StageDir -Recurse -Force }
+New-Item -ItemType Directory -Path $StageDir -Force | Out-Null
+Copy-Item -LiteralPath $BinDir -Destination $StageMod -Recurse -Force
+
+if (-not $WithSymbols) {
+    Get-ChildItem -LiteralPath $StageMod -Filter *.pdb -Recurse -File | Remove-Item -Force
+}
+
+# 5) Zip
 if (-not (Test-Path -LiteralPath $DistDir)) {
     New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 }
 $zipPath = Join-Path $DistDir "$ModName-client-windows-x64.zip"
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
-Compress-Archive -Path $BinDir -DestinationPath $zipPath -CompressionLevel Optimal
+Compress-Archive -Path $StageMod -DestinationPath $zipPath -CompressionLevel Optimal
+Remove-Item -LiteralPath $StageDir -Recurse -Force
 
 $sizeKB = [math]::Round((Get-Item -LiteralPath $zipPath).Length / 1KB, 1)
 Write-Host ""
-Write-Host ("Pack done: {0}  ({1} KB)" -f $zipPath, $sizeKB)
+Write-Host ("Pack done: {0}  ({1} KB)  pdb included: {2}" -f $zipPath, $sizeKB, [bool]$WithSymbols)

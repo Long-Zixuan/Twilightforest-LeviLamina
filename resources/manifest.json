@@ -4,14 +4,14 @@
         "name": "Twilight Forest Portals RP",
         "description": "暮色森林传送门贴图与模型",
         "uuid": "079ea51a-71f5-49eb-838f-5ff3a72a1fa2",
-        "version": [1, 0, 0],
+        "version": [1, 0, 1],
         "min_engine_version": [1, 21, 80]
     },
     "modules": [
         {
             "type": "resources",
             "uuid": "3fdee0aa-6212-4cc2-8767-01a81c77e158",
-            "version": [1, 0, 0]
+            "version": [1, 0, 1]
         }
     ]
 }

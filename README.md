@@ -24,7 +24,8 @@ The mod is **still in a very early stage (Alpha)**: a large amount of content is
 **The Twilight Forest — rivers, Twilight Oaks and Canopy Trees**
 **暮色森林：河流、暮色橡木与苍穹木**
 
-![The Twilight Forest at night](screenshot/img1.png)
+![The Twilight Forest](screenshot/img1.png)
+![The Twilight Forest](screenshot/img4.png)
 
 **A lit Twilight Portal surrounded by flowers**
 **点亮后的暮色传送门**

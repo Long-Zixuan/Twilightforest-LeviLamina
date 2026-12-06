@@ -1,0 +1,28 @@
+{
+    "format_version":  "1.12",
+    "minecraft:recipe_shaped":  {
+                                    "description":  {
+                                                        "identifier":  "twilightforest:twilight_oak_boat_from_planks"
+                                                    },
+                                    "tags":  [
+                                                 "crafting_table"
+                                             ],
+                                    "pattern":  [
+                                                    "#P#",
+                                                    "###"
+                                                ],
+                                    "key":  {
+                                                "#":  {
+                                                          "item":  "twilightforest:twilight_oak_planks"
+                                                      },
+                                                "P":  {
+                                                          "item":  "minecraft:wooden_shovel"
+                                                      }
+                                            },
+                                    "result":  {
+                                                   "data":  0,
+                                                   "item":  "minecraft:boat",
+                                                   "count":  1
+                                               }
+                                }
+}

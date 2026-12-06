@@ -1,0 +1,27 @@
+{
+    "format_version":  "1.12",
+    "minecraft:recipe_shaped":  {
+                                    "description":  {
+                                                        "identifier":  "twilightforest:twilight_oak_fence_gate_from_planks"
+                                                    },
+                                    "tags":  [
+                                                 "crafting_table"
+                                             ],
+                                    "pattern":  [
+                                                    "#W#",
+                                                    "#W#"
+                                                ],
+                                    "key":  {
+                                                "W":  {
+                                                          "item":  "twilightforest:twilight_oak_planks"
+                                                      },
+                                                "#":  {
+                                                          "item":  "minecraft:stick"
+                                                      }
+                                            },
+                                    "result":  {
+                                                   "count":  1,
+                                                   "item":  "minecraft:fence_gate"
+                                               }
+                                }
+}

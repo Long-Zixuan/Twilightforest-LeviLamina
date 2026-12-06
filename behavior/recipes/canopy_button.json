@@ -1,0 +1,23 @@
+{
+    "format_version":  "1.12",
+    "minecraft:recipe_shaped":  {
+                                    "description":  {
+                                                        "identifier":  "twilightforest:canopy_button_from_planks"
+                                                    },
+                                    "tags":  [
+                                                 "crafting_table"
+                                             ],
+                                    "pattern":  [
+                                                    "#"
+                                                ],
+                                    "key":  {
+                                                "#":  {
+                                                          "item":  "twilightforest:canopy_planks"
+                                                      }
+                                            },
+                                    "result":  {
+                                                   "count":  1,
+                                                   "item":  "minecraft:oak_button"
+                                               }
+                                }
+}

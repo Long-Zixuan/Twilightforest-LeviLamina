@@ -626,7 +626,7 @@ void teleportPlayer(Level& level, Player& player, PlayerState& state, DimensionT
 
     state.pending      = true;
     state.pendingMoved = false;
-    state.arrivedTicks = 120;
+    state.arrivedTicks = 40; // 2 秒足够落地
     state.portalTried  = false;
     state.pendingDest  = destType;
     state.pendingPos   = toLocation;
@@ -712,7 +712,7 @@ void unstickPlayer(Level& level, Player& player) {
 
 // 到达后补建传送门：整个到达窗口只尝试一次，并且校验确实放上了门方块
 void ensureArrivalPortal(Level& level, Player& player, PlayerState& state, DimensionType tfDim) {
-    if (state.arrivedTicks <= 0 || state.portalTried) {
+    if (state.arrivedTicks <= 0) {
         return;
     }
     --state.arrivedTicks;
@@ -725,6 +725,36 @@ void ensureArrivalPortal(Level& level, Player& player, PlayerState& state, Dimen
 
     BlockSource& src  = sourceOf(*dim);
     BlockPos     feet = toBlockPos(player.getPosition());
+
+    // 到达窗口内每 tick 都检查一次（引擎可能晚几 tick 才把位置真正落地）：
+    //   1) 人卡在实体方块里 → 往上顶出来；
+    //   2) 人在地表以下 → 拉回地表。
+    unstickPlayer(level, player);
+
+    {
+        int ground = 0;
+        if (player.getDimensionId() == tfDim) {
+            ground = worldgen::surfaceY(feet.x, feet.z);
+        } else {
+            src.getChunkAt(BlockPos{feet.x, 200, feet.z});
+            ground = topGroundY(src, feet.x, feet.z);
+        }
+
+        BlockPos const now = toBlockPos(player.getPosition());
+        if (now.y < ground - 3) {
+            player.teleportTo(
+                Vec3{static_cast<float>(now.x) + 0.5f, static_cast<float>(ground + 1), static_cast<float>(now.z) + 0.5f},
+                false,
+                0,
+                0,
+                false
+            );
+        }
+    }
+
+    if (state.portalTried) {
+        return;
+    }
 
     if (findExistingPortal(src, feet.x, feet.z, feet.y + 6, feet.y - 12).has_value()) {
         state.portalTried = true;

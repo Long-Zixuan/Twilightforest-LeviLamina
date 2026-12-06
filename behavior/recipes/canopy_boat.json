@@ -1,0 +1,28 @@
+{
+    "format_version":  "1.12",
+    "minecraft:recipe_shaped":  {
+                                    "description":  {
+                                                        "identifier":  "twilightforest:canopy_boat_from_planks"
+                                                    },
+                                    "tags":  [
+                                                 "crafting_table"
+                                             ],
+                                    "pattern":  [
+                                                    "#P#",
+                                                    "###"
+                                                ],
+                                    "key":  {
+                                                "#":  {
+                                                          "item":  "twilightforest:canopy_planks"
+                                                      },
+                                                "P":  {
+                                                          "item":  "minecraft:wooden_shovel"
+                                                      }
+                                            },
+                                    "result":  {
+                                                   "data":  0,
+                                                   "item":  "minecraft:boat",
+                                                   "count":  1
+                                               }
+                                }
+}

@@ -4,14 +4,14 @@
         "name": "Twilight Forest Portals BP",
         "description": "暮色森林传送门：次元定义 + 传送门方块",
         "uuid": "c8dbf882-b207-4b2f-b208-6234400d3aa0",
-        "version": [1, 0, 0],
+        "version": [1, 0, 1],
         "min_engine_version": [1, 21, 80]
     },
     "modules": [
         {
             "type": "data",
             "uuid": "236d1932-02ac-4a31-8640-53ad5ef93ffb",
-            "version": [1, 0, 0]
+            "version": [1, 0, 1]
         }
     ]
 }

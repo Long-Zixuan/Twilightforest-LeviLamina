@@ -765,15 +765,7 @@ void maintainTwilightDimension(Level& level, Player& player, DimensionType tfDim
 
     int const surfaceY = worldgen::surfaceY(feet.x, feet.z);
 
-    if (player.getPosition().y < static_cast<float>(surfaceY - 4)) {
-        player.teleportTo(
-            Vec3{static_cast<float>(feet.x) + 0.5f, static_cast<float>(surfaceY + 1), static_cast<float>(feet.z) + 0.5f},
-            false,
-            0,
-            0,
-            false
-        );
-    }
+    // 掉进虚空不做任何救援，和原版一样（掉到底就死）。
 
     static bool warnedNoTerrain = false;
     if (!warnedNoTerrain) {

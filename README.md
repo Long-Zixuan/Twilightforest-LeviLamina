@@ -1,3 +1,4 @@
+![LS](https://cdn.modrinth.com/data/5vV6tCDu/images/0ab34a46d9814be15d35213f5963814f865ed50d.png)
 # Twilight Forest for Bedrock Edition
 
 This mod is an **unofficial port** of the Twilight Forest mod to Minecraft: Bedrock Edition. It is not affiliated with, endorsed by, or supported by the original Twilight Forest team. All credit for the original design, assets and gameplay belongs to them.

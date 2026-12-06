@@ -1,0 +1,28 @@
+{
+    "format_version":  "1.12",
+    "minecraft:recipe_shaped":  {
+                                    "description":  {
+                                                        "identifier":  "twilightforest:twilight_oak_hoe_from_planks"
+                                                    },
+                                    "tags":  [
+                                                 "crafting_table"
+                                             ],
+                                    "pattern":  [
+                                                    "XX",
+                                                    " #",
+                                                    " #"
+                                                ],
+                                    "key":  {
+                                                "#":  {
+                                                          "item":  "minecraft:stick"
+                                                      },
+                                                "X":  {
+                                                          "item":  "twilightforest:twilight_oak_planks"
+                                                      }
+                                            },
+                                    "result":  {
+                                                   "count":  1,
+                                                   "item":  "minecraft:wooden_hoe"
+                                               }
+                                }
+}

@@ -1,4 +1,25 @@
 {
-    "tf_portal.created": "暮色传送门已点亮",
-    "tf_portal.lit": "暮色传送门已点亮"
+    "tile.twilightforest:twilight_portal.name": "暮色传送门",
+    "tile.twilightforest:twilight_oak_log.name": "暮色橡木原木",
+    "tile.twilightforest:twilight_oak_leaves.name": "暮色橡木树叶",
+    "tile.twilightforest:twilight_oak_planks.name": "暮色橡木木板",
+    "tile.twilightforest:canopy_log.name": "苍穹木原木",
+    "tile.twilightforest:canopy_leaves.name": "苍穹木树叶",
+    "tile.twilightforest:canopy_planks.name": "苍穹木木板",
+
+    "tf.log.portal_created": "玩家 {} 在 {} 建造了暮色传送门",
+    "tf.log.portal_failed": "在 {} 建门失败：{}",
+    "tf.log.no_portal_block": "方块 {} 未注册——行为包没有生效",
+    "tf.log.no_dimension": "次元 {} 未注册",
+    "tf.log.terrain_missing": "({}, {}) 附近的地形生成失败",
+    "tf.log.target_dim_missing": "目标次元不存在，传送取消",
+    "tf.log.portal_built": "在 {} 补建了到达传送门（次元 {}）",
+    "tf.log.lightning_failed": "生成闪电实体失败",
+    "tf.log.teleport": "玩家 {} 从次元 {} 传送到 {}，落点 {}",
+    "tf.log.fail_reason.not_water": "钻石要丢进水里",
+    "tf.log.fail_reason.water_not_on_solid": "水下方必须是实心方块",
+    "tf.log.fail_reason.bad_neighbour": "水池边缘只能是草方块/泥土，或继续是水",
+    "tf.log.fail_reason.edge_missing_deco": "池塘边草方块上方要有花草/树叶/作物",
+    "tf.log.fail_reason.too_few": "水太少，至少要 2x2 共 4 格水",
+    "tf.log.fail_reason.too_many": "水太多，最多 64 格"
 }

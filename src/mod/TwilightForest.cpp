@@ -38,28 +38,18 @@ bool TwilightForest::load() {
 }
 
 bool TwilightForest::enable() {
+    // 只保留日志，不再往聊天栏发消息
     ll::event::EventBus::getInstance().emplaceListener<ll::event::player::PlayerJoinEvent>(
         [](ll::event::player::PlayerJoinEvent& event) {
-            // 进服就给一行提示：既能确认模组活着，也顺便告诉玩家规则
-            event.self().sendMessage("§5[暮色森林] §7模组已加载 §8| §7把钻石丢进 §f2×2 以上§7 的水池即可开门");
+            auto& log = TwilightForest::getInstance().getSelf().getLogger();
+
             if (!portalBlockAvailable()) {
-                event.self().sendMessage(
-                    "§5[暮色森林] §c行为包没有生效：找不到 twilightforest:twilight_portal，"
-                    "请在世界的「行为包/资源包」里启用 Twilight Forest 两个包"
-                );
-                TwilightForest::getInstance().getSelf().getLogger().warn(
-                    "twilightforest:twilight_portal 未注册 —— 行为包未启用"
-                );
+                log.warn("{}", ll::i18n::getInstance().get("tf.log.no_portal_block", ll::i18n::getDefaultLocaleCode()));
             }
             if (auto lvl = ll::service::getLevel(); lvl && !dimensionAvailable(*lvl)) {
-                event.self().sendMessage(
-                    "§5[暮色森林] §c次元 twilightforest:twilight_forest 没注册上 —— "
-                    "行为包的 dimensions/twilight_forest.json 没被识别"
-                );
-                TwilightForest::getInstance().getSelf().getLogger().warn(
-                    "twilightforest:twilight_forest 次元未注册 —— 维度定义未被游戏识别"
-                );
+                log.warn("{}", ll::i18n::getInstance().get("tf.log.no_dimension", ll::i18n::getDefaultLocaleCode()));
             }
+            (void)event;
         }
     );
 

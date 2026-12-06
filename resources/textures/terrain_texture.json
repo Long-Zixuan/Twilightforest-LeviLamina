@@ -19,6 +19,9 @@
         "twilight_oak_leaves": {
             "textures": "textures/blocks/twilight_oak_leaves"
         },
+        "twilight_oak_planks": {
+            "textures": "textures/blocks/twilight_oak_planks"
+        },
         "canopy_log": {
             "textures": "textures/blocks/canopy_log"
         },
@@ -27,6 +30,9 @@
         },
         "canopy_leaves": {
             "textures": "textures/blocks/canopy_leaves"
+        },
+        "canopy_planks": {
+            "textures": "textures/blocks/canopy_planks"
         }
     }
 }

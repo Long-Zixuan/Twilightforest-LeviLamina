@@ -1,0 +1,21 @@
+{
+    "format_version": [1, 1, 0],
+    "twilightforest:twilight_oak_log": {
+        "sound": "wood"
+    },
+    "twilightforest:twilight_oak_planks": {
+        "sound": "wood"
+    },
+    "twilightforest:twilight_oak_leaves": {
+        "sound": "grass"
+    },
+    "twilightforest:canopy_log": {
+        "sound": "wood"
+    },
+    "twilightforest:canopy_planks": {
+        "sound": "wood"
+    },
+    "twilightforest:canopy_leaves": {
+        "sound": "grass"
+    }
+}

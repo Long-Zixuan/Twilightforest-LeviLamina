@@ -507,41 +507,6 @@ uint64_t chunkKey(int chunkX, int chunkZ) {
     return (static_cast<uint64_t>(static_cast<uint32_t>(chunkX)) << 32) | static_cast<uint32_t>(chunkZ);
 }
 
-// 判断这块地是不是"当前生成器"铺出来的：按 5 个采样点核对地表高度。
-// 对不上就说明是旧版本铺的，直接清空重铺（老存档也能升级成新地形）。
-bool chunkMatchesCurrent(BlockSource& src, int chunkX, int chunkZ) {
-    static constexpr int kSamples[5][2] = {{8, 8}, {2, 13}, {13, 2}, {4, 4}, {11, 11}};
-
-    for (auto const& sample : kSamples) {
-        int const x = chunkX * 16 + sample[0];
-        int const z = chunkZ * 16 + sample[1];
-        int const h = surfaceYFor(x, z);
-
-        if (h < kSeaLevel) {
-            // 水下：水面统一在 kSeaLevel（雪原是冰）
-            auto const& top = src.getBlock(BlockPos{x, kSeaLevel, z}).getTypeName();
-            if (top != "minecraft:water" && top != "minecraft:ice") {
-                return false;
-            }
-        } else if (src.getBlock(BlockPos{x, h, z}).getTypeName() != "minecraft:grass_block") {
-            return false;
-        }
-    }
-    return true;
-}
-
-void clearChunk(BlockSource& src, Blocks const& b, int chunkX, int chunkZ) {
-    for (int lx = 0; lx < 16; ++lx) {
-        for (int lz = 0; lz < 16; ++lz) {
-            int const x = chunkX * 16 + lx;
-            int const z = chunkZ * 16 + lz;
-            for (int y = kBedrockY + 1; y < -20; ++y) {
-                put(src, x, y, z, b.air);
-            }
-        }
-    }
-}
-
 } // namespace
 
 // ---------------------------------------------------------------- 公开接口
@@ -580,15 +545,11 @@ void ensureChunk(Dimension& dim, int chunkX, int chunkZ) {
         return;
     }
 
-    bool const hasRock = !src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir();
-    bool const legacy  = hasRock && !chunkMatchesCurrent(src, chunkX, chunkZ);
-    bool const already = hasRock && !legacy;
+    // 只要已经有基岩就认为这块地生成过：绝不清空、绝不覆盖，
+    // 保证玩家在暮色次元里的建筑不会被“地形升级”拆掉。
+    bool const already = !src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir();
 
     Blocks const b = loadBlocks();
-
-    if (legacy) {
-        clearChunk(src, b, chunkX, chunkZ); // 老存档的平地直接铲平重铺
-    }
 
     if (!already) {
         for (int lx = 0; lx < 16; ++lx) {

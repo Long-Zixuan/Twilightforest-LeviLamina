@@ -1,4 +1,25 @@
 {
-    "tf_portal.created": "The Twilight Portal has been lit",
-    "tf_portal.lit": "The Twilight Portal has been lit"
+    "tile.twilightforest:twilight_portal.name": "Twilight Portal",
+    "tile.twilightforest:twilight_oak_log.name": "Twilight Oak Log",
+    "tile.twilightforest:twilight_oak_leaves.name": "Twilight Oak Leaves",
+    "tile.twilightforest:twilight_oak_planks.name": "Twilight Oak Planks",
+    "tile.twilightforest:canopy_log.name": "Canopy Log",
+    "tile.twilightforest:canopy_leaves.name": "Canopy Leaves",
+    "tile.twilightforest:canopy_planks.name": "Canopy Planks",
+
+    "tf.log.portal_created": "Player {} built a twilight portal at {}",
+    "tf.log.portal_failed": "Portal creation failed at {}: {}",
+    "tf.log.no_portal_block": "Block {} is not registered - enable the behavior pack",
+    "tf.log.no_dimension": "Dimension {} is not registered",
+    "tf.log.terrain_missing": "Terrain generation failed around ({}, {})",
+    "tf.log.target_dim_missing": "Destination dimension does not exist, teleport cancelled",
+    "tf.log.portal_built": "Built an arrival portal at {} (dimension {})",
+    "tf.log.lightning_failed": "Failed to spawn the lightning bolt entity",
+    "tf.log.teleport": "Player {} moved from dimension {} to {} at {}",
+    "tf.log.fail_reason.not_water": "the diamond must be dropped into water",
+    "tf.log.fail_reason.water_not_on_solid": "the water must sit on a solid block",
+    "tf.log.fail_reason.bad_neighbour": "the pool edge must be grass/dirt or more water",
+    "tf.log.fail_reason.edge_missing_deco": "the grass blocks around the pool need flowers/leaves/crops on top",
+    "tf.log.fail_reason.too_few": "the pool needs at least 4 water blocks",
+    "tf.log.fail_reason.too_many": "the pool is larger than 64 water blocks"
 }

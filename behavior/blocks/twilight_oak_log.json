@@ -1,0 +1,38 @@
+{
+    "format_version": "1.21.60",
+    "minecraft:block": {
+        "description": {
+            "identifier": "twilightforest:twilight_oak_log",
+            "menu_category": {
+                "category": "nature"
+            }
+        },
+        "components": {
+            "minecraft:geometry": "minecraft:geometry.full_block",
+            "minecraft:material_instances": {
+                "*": {
+                    "texture": "twilight_oak_log",
+                    "render_method": "opaque"
+                },
+                "up": {
+                    "texture": "twilight_oak_log_top",
+                    "render_method": "opaque"
+                },
+                "down": {
+                    "texture": "twilight_oak_log_top",
+                    "render_method": "opaque"
+                }
+            },
+            "minecraft:destructible_by_mining": {
+                "seconds_to_destroy": 1.5
+            },
+            "minecraft:destructible_by_explosion": {
+                "explosion_resistance": 2
+            },
+            "minecraft:flammable": {
+                "catch_chance_modifier": 5,
+                "destroy_chance_modifier": 20
+            }
+        }
+    }
+}

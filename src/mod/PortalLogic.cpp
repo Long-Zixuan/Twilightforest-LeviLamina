@@ -1,6 +1,7 @@
 #include "mod/PortalLogic.h"
 
 #include "mod/TwilightForest.h"
+#include "mod/WorldGen.h"
 
 #include "mc/deps/core/math/Vec3.h"
 #include "mc/deps/core/string/HashedString.h"
@@ -29,7 +30,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -38,16 +38,15 @@ namespace twilightforest {
 namespace {
 
 // ---------------------------------------------------------------- 方块名表
-// 与 twilightforest 的 PORTAL_POOL / PORTAL_EDGE / PORTAL_DECO 三个标签对应
+// 对应 twilightforest 的 PORTAL_POOL / PORTAL_EDGE / PORTAL_DECO 标签
 constexpr std::string_view kWaterIds[] = {
     "minecraft:water",
     "minecraft:flowing_water",
 };
 
-// #portal/edge = #minecraft:dirt + farmland + dirt_path
 constexpr std::string_view kEdgeIds[] = {
     "minecraft:dirt",
-    "minecraft:grass_block", // 旧版 id 为 minecraft:grass
+    "minecraft:grass_block",
     "minecraft:grass",
     "minecraft:coarse_dirt",
     "minecraft:podzol",
@@ -59,8 +58,8 @@ constexpr std::string_view kEdgeIds[] = {
     "minecraft:dirt_with_roots",
 };
 
-// #portal/decoration 里显式列出的方块（TF 还 addTags 了 FLOWERS / LEAVES / SAPLINGS / CROPS，
-// 那些用下面的关键字判断，免得漏掉几十个名字）
+// #portal/decoration 里显式列出的方块（TF 还 addTags 了 FLOWERS/LEAVES/SAPLINGS/CROPS，
+// 这些用下面的关键字匹配）
 constexpr std::string_view kDecoExactIds[] = {
     "minecraft:short_grass",
     "minecraft:grass",
@@ -70,7 +69,7 @@ constexpr std::string_view kDecoExactIds[] = {
     "minecraft:deadbush",
     "minecraft:dead_bush",
     "minecraft:bamboo",
-    "minecraft:reeds", // 甘蔗的基岩版 id
+    "minecraft:reeds",
     "minecraft:sugar_cane",
     "minecraft:vine",
     "minecraft:glow_lichen",
@@ -117,7 +116,6 @@ constexpr std::string_view kDecoExactIds[] = {
     "minecraft:pitcher_plant",
 };
 
-// 名字里带这些片段的都算植物装饰（严格对应 TF 的 addTags(FLOWERS/LEAVES/SAPLINGS/CROPS)）
 constexpr std::string_view kDecoKeywords[] = {
     "_sapling",
     "_leaves",
@@ -133,7 +131,7 @@ constexpr std::string_view kDecoKeywords[] = {
     "_grass",
 };
 
-// 生成传送门时随机撒的"自然装饰"（对应 GENERATED_PORTAL_DECO）
+// 生成传送门时随机撒的装饰（对应 GENERATED_PORTAL_DECO）
 constexpr std::string_view kGeneratedDecoIds[] = {
     "minecraft:short_grass",
     "minecraft:fern",
@@ -172,24 +170,18 @@ struct PlayerState {
     int     cooldown     = 0; // 传送落地后的保护时间
     int64_t lastHintTick = -100000;
 
-    // 传送请求发出后的追踪：确认是否真的换过次元，否则走回退方案
-    bool          pending        = false;
-    bool          pendingMoved   = false;
-    DimensionType pendingDest{0}; // 0 = 主世界
+    // 传送请求发出后的追踪：确认是否真的换过次元
+    bool          pending      = false;
+    bool          pendingMoved = false;
+    DimensionType pendingDest{0};
     Vec3          pendingPos{};
-    int           pendingTicks   = 0;
+    int           pendingTicks = 0;
 };
 
-// 刻意不用全局对象：DLL 静态初始化阶段（loader lock 里）构造 std::random_device / 容器
-// 有把游戏卡死的风险，这里用惰性初始化的函数内 static + 纯算数伪随机。
+// 全局对象都用函数内 static 惰性构造，避免 DLL 静态初始化阶段触碰容器/随机设备
 std::unordered_map<std::string, PlayerState>& playerStates() {
     static std::unordered_map<std::string, PlayerState> states;
     return states;
-}
-
-std::unordered_set<uint64_t>& generatedChunks() {
-    static std::unordered_set<uint64_t> chunks;
-    return chunks;
 }
 
 uint64_t gRandomState = 0x9E3779B97F4A7C15ull;
@@ -221,13 +213,13 @@ bool isReplaceable(Block const& b) {
 // ---------------------------------------------------------------- 失败原因
 enum class Fail {
     Ok,
-    NotWater,         // 钻石没在水里
-    WaterNotOnSolid,  // 水下方不是实心方块
-    BadNeighbour,     // 水池边缘出现既不是水、也不是草/泥土的方块
-    EdgeMissingDeco,  // 水池边缘方块上方没有花草
-    TooFew,           // 水太少（< 4）
-    TooMany,          // 水太多（> 64）
-    NoPortalBlock,    // 行为包没生效，方块不存在
+    NotWater,
+    WaterNotOnSolid,
+    BadNeighbour,
+    EdgeMissingDeco,
+    TooFew,
+    TooMany,
+    NoPortalBlock,
 };
 
 char const* failText(Fail f) {
@@ -252,49 +244,6 @@ char const* failText(Fail f) {
     return "?";
 }
 
-// ---------------------------------------------------------------- 超平坦次元地层
-void ensureFlatTerrain(Dimension& dim, int blockX, int blockZ) {
-    Block const* bedrock = blockById("minecraft:bedrock");
-    Block const* stone   = blockById("minecraft:stone");
-    Block const* grass   = blockById("minecraft:grass_block");
-    if (!bedrock || !stone || !grass) {
-        return;
-    }
-
-    BlockSource& src = sourceOf(dim);
-    int const    cx  = blockX >> 4;
-    int const    cz  = blockZ >> 4;
-
-    auto& done = generatedChunks();
-
-    for (int dx = -kFlatRadius; dx <= kFlatRadius; ++dx) {
-        for (int dz = -kFlatRadius; dz <= kFlatRadius; ++dz) {
-            int const chunkX = cx + dx;
-            int const chunkZ = cz + dz;
-
-            uint64_t const key = (static_cast<uint64_t>(static_cast<uint32_t>(chunkX)) << 32)
-                               | static_cast<uint32_t>(chunkZ);
-            if (done.contains(key)) {
-                continue;
-            }
-            // 先把区块拉起来，再写方块
-            if (src.getChunkAt(BlockPos{chunkX * 16, kFlatBedrockY, chunkZ * 16}) == nullptr) {
-                continue;
-            }
-
-            for (int x = chunkX * 16; x < chunkX * 16 + 16; ++x) {
-                for (int z = chunkZ * 16; z < chunkZ * 16 + 16; ++z) {
-                    setBlock(src, BlockPos{x, kFlatBedrockY, z}, *bedrock);
-                    setBlock(src, BlockPos{x, kFlatStoneY1, z}, *stone);
-                    setBlock(src, BlockPos{x, kFlatStoneY2, z}, *stone);
-                    setBlock(src, BlockPos{x, kFlatGrassY, z}, *grass);
-                }
-            }
-            done.insert(key);
-        }
-    }
-}
-
 int topSolidY(BlockSource& src, int x, int z, int fromY, int minY) {
     for (int y = fromY; y >= minY; --y) {
         if (isSturdy(src.getBlock(BlockPos{x, y, z}))) {
@@ -314,8 +263,8 @@ void causeLightning(Dimension& dim, BlockPos const& pos) {
     level.spawnParticleEffect("minecraft:basic_flame_particle", at, &dim);
 }
 
-// ---------------------------------------------------------------- 传送门搭建
-// 对应 TFTeleporter.makePortalAt：草地围一圈、脚下垫土、中间 2x2 传送门、头顶清空、周围撒花草
+// ---------------------------------------------------------------- 搭传送门
+// 对应 TFTeleporter.makePortalAt：草地围一圈、脚下垫土、中间 2x2 门、头顶清空、周围撒花草
 BlockPos makePortalAt(BlockSource& src, BlockPos pos) {
     Block const* grass  = blockById("minecraft:grass_block");
     Block const* dirt   = blockById("minecraft:dirt");
@@ -327,19 +276,12 @@ BlockPos makePortalAt(BlockSource& src, BlockPos pos) {
     }
 
     static constexpr int kRing[][2] = {
-        {-1, -1},
-        {0,  -1},
-        {1,  -1},
-        {2,  -1},
-        {-1, 0 },
-        {2,  0 },
-        {-1, 1 },
-        {2,  1 },
-        {-1, 2 },
-        {0,  2 },
-        {1,  2 },
-        {2,  2 },
+        {-1, -1}, {0, -1}, {1, -1}, {2, -1},
+        {-1, 0},            {2, 0},
+        {-1, 1},            {2, 1},
+        {-1, 2},  {0, 2},  {1, 2},  {2, 2},
     };
+
     for (auto const& offset : kRing) {
         setBlock(src, BlockPos{pos.x + offset[0], pos.y, pos.z + offset[1]}, *grass);
     }
@@ -402,8 +344,6 @@ bool validatePortal(BlockSource& src, BlockPos const& pos, CheckedMap& checked, 
         return false;
     }
 
-    bool enclosed = true;
-
     static constexpr int kDx[4] = {0, 0, -1, 1};
     static constexpr int kDz[4] = {-1, 1, 0, 0};
 
@@ -423,8 +363,8 @@ bool validatePortal(BlockSource& src, BlockPos const& pos, CheckedMap& checked, 
                 return false;
             }
             checked[neighbour] = true;
-            if (enclosed) {
-                enclosed = validatePortal(src, neighbour, checked, size, why);
+            if (!validatePortal(src, neighbour, checked, size, why)) {
+                return false;
             }
         } else if (isEdgeBlock(state)) {
             if (!isDecoBlock(above)) {
@@ -438,7 +378,7 @@ bool validatePortal(BlockSource& src, BlockPos const& pos, CheckedMap& checked, 
         }
     }
 
-    return true; // TF 这里返回 isPoolProbablyEnclosed，实际恒为 true，不影响建门
+    return true;
 }
 
 bool canFormPortal(Block const& state) { return isPoolBlock(state); }
@@ -482,8 +422,7 @@ Fail tryCreatePortal(Dimension& dim, BlockPos const& pos) {
 }
 
 // ---------------------------------------------------------------- 掉落物建门
-// 抛出/漂浮的钻石在基岩版里常常并不落在水方块内部（而是水面上那一格），
-// 所以沿竖直方向往下找 3 格，命中水就按那一格建门。
+// 漂浮的钻石常常落在水面上方那一格，所以往下找 3 格
 std::optional<BlockPos> findPoolUnderItem(BlockSource& src, BlockPos const& itemPos) {
     for (int dy = 0; dy >= -2; --dy) {
         BlockPos const pos{itemPos.x, itemPos.y + dy, itemPos.z};
@@ -529,13 +468,9 @@ void tryCreateFromItems(Level& level, Player& player, PlayerState& state, uint64
         Fail const result = tryCreatePortal(candidate->getDimension(), *pool);
 
         if (result == Fail::Ok) {
-            candidate->remove(); // 消耗掉催化剂
+            candidate->remove();
             player.sendMessage("§5[暮色森林] §d传送门已点亮");
-            log.info(
-                "玩家 {} 在 {} 用水池 + 钻石造出了暮色传送门",
-                player.getRealName(),
-                pool->toString()
-            );
+            log.info("玩家 {} 在 {} 用水池 + 钻石造出了暮色传送门", player.getRealName(), pool->toString());
             return;
         }
 
@@ -548,7 +483,7 @@ void tryCreateFromItems(Level& level, Player& player, PlayerState& state, uint64
     }
 }
 
-// ---------------------------------------------------------------- 传送
+// ---------------------------------------------------------------- 次元
 std::optional<DimensionType> twilightDimensionType(Level& level) {
     return level.getDimensionManager().tryGetDimensionType(std::string{kDimensionId});
 }
@@ -589,8 +524,10 @@ void teleportPlayer(Level& level, Player& player, PlayerState& state, DimensionT
     std::optional<BlockPos> portalPos;
 
     if (destIsTwilight) {
-        // 落地前先把地层铺好，免得玩家掉进虚空
-        ensureFlatTerrain(*destDim, x, z);
+        // 先把落点区块铺出来（含地形与植被），免得掉进虚空
+        worldgen::ensureChunk(*destDim, x >> 4, z >> 4);
+        worldgen::ensureAround(*destDim, BlockPos{x, kFlatStandY, z}, 2);
+
         portalPos = findExistingPortal(src, x, z, kFlatStandY + 4, kFlatBedrockY);
         if (!portalPos.has_value()) {
             portalPos = makePortalAt(src, BlockPos{x, kFlatStandY, z});
@@ -613,18 +550,17 @@ void teleportPlayer(Level& level, Player& player, PlayerState& state, DimensionT
     };
 
     ChangeDimensionRequest request;
-    request.mFromDimensionId = player.getDimensionId();
+    request.mFromDimensionId = fromDimType;
     request.mToDimensionId   = destType;
     request.mFromLocation    = player.getPosition();
     request.mToLocation      = toLocation;
-    request.mUsePortal       = false; // 落点已算好，不需要游戏自己去找门
+    request.mUsePortal       = false; // 落点已算好
     request.mRespawn         = false;
     request.mState           = ChangeDimensionRequest::State::PrepareRegion;
     level.requestPlayerChangeDimension(player, std::move(request));
 
     level.playSound(SharedTypes::Legacy::LevelSoundEvent::Portal, toLocation, 1.0f, 1.0f);
 
-    // 记录待确认的传送：确认次元真的变了才算成功
     state.pending      = true;
     state.pendingMoved = false;
     state.pendingDest  = destType;
@@ -642,8 +578,7 @@ void teleportPlayer(Level& level, Player& player, PlayerState& state, DimensionT
     );
 }
 
-// 玩家脚部所在的 y 可能正好压在方块边界上（浮点误差会让 floor 落到下一格），
-// 所以脚部上下各扫一格，避免"明明站在门里却检测不到"。
+// 脚部 y 压在方块边界上时 floor 可能落到下一格，所以上下各扫一格
 bool insidePortal(BlockSource& src, BlockPos const& feet) {
     for (int dy = -1; dy <= 1; ++dy) {
         if (isPortalBlock(src.getBlock(BlockPos{feet.x, feet.y + dy, feet.z}))) {
@@ -669,7 +604,6 @@ void handlePortalTravel(Level& level, Player& player, PlayerState& state, uint64
     }
 
     if (state.standTicks == 0) {
-        // 只报一次，用来确认"门内检测"确实生效了
         player.sendMessage("§5[暮色森林] §7检测到传送门，站稳 2 秒…");
     }
 
@@ -685,20 +619,54 @@ void handlePortalTravel(Level& level, Player& player, PlayerState& state, uint64
     } else if (tfDim.has_value()) {
         teleportPlayer(level, player, state, *tfDim);
     } else if (static_cast<int64_t>(tick) - state.lastHintTick >= kHintInterval) {
-        // 次元没注册上：每 5 秒提示一次，别让玩家以为是没反应
         state.lastHintTick = static_cast<int64_t>(tick);
         TwilightForest::getInstance().getSelf().getLogger().warn(
             "找不到次元 {} —— 行为包的 dimensions/ 没有被识别",
             kDimensionId
         );
-        player.sendMessage(
-            "§5[暮色森林] §c次元 twilightforest:twilight_forest 没注册上，无法传送（行为包 dimensions 未生效）"
-        );
+        player.sendMessage("§5[暮色森林] §c次元 twilightforest:twilight_forest 没注册上，无法传送");
         state.standTicks = 0;
         return;
     }
 
     state.cooldown = kReenterCooldown;
+}
+
+// 次元维护：补生成区块、把掉进虚空的人拉回来
+void maintainTwilightDimension(Level& level, Player& player, DimensionType tfDim) {
+    if (player.getDimensionId() != tfDim) {
+        return;
+    }
+
+    auto dimRef = level.getOrCreateDimension(tfDim);
+    auto dim    = dimRef.lock();
+    if (!dim) {
+        return;
+    }
+
+    BlockPos const feet = toBlockPos(player.getPosition());
+
+    worldgen::ensureAround(*dim, feet, 1);
+
+    // 诊断：地层没写进去时给出明确提示（只报一次）
+    static bool warnedNoTerrain = false;
+    if (!warnedNoTerrain && feet.y >= kFlatBedrockY) {
+        BlockSource& src = sourceOf(*dim);
+        if (src.getBlock(BlockPos{feet.x, kFlatGrassY, feet.z}).isAir()) {
+            warnedNoTerrain = true;
+            TwilightForest::getInstance().getSelf().getLogger().warn(
+                "暮色次元的地层没有写入成功（{} {}），setBlock 可能被引擎拒绝",
+                feet.x,
+                feet.z
+            );
+            player.sendMessage("§5[暮色森林] §c地形没有生成成功，请把 LeviLamina 日志发我");
+        }
+    }
+
+    if (player.getPosition().y < static_cast<float>(kFlatBedrockY + 1)) {
+        player.teleportTo(Vec3{static_cast<float>(feet.x) + 0.5f, static_cast<float>(kFlatStandY), static_cast<float>(feet.z) + 0.5f}, false, 0, 0, false);
+        player.sendMessage("§5[暮色森林] §7已把你拉回地面");
+    }
 }
 
 } // namespace
@@ -760,8 +728,7 @@ void onPlayerTick(Level& level, Player& player, uint64_t tick, bool allowCreate)
             state.cooldown = kReenterCooldown;
             player.sendMessage("§5[暮色森林] §a已到达");
         } else if (++state.pendingTicks == 20) {
-            // 正式请求没生效，退回 Actor 级别的切次元
-            player.changeDimension(state.pendingDest);
+            player.changeDimension(state.pendingDest); // 正式请求没生效时退回 Actor 级切换
         } else if (state.pendingTicks > 60) {
             state.pending = false;
             player.sendMessage("§5[暮色森林] §c传送失败：次元切换没有生效");
@@ -773,6 +740,10 @@ void onPlayerTick(Level& level, Player& player, uint64_t tick, bool allowCreate)
     }
 
     handlePortalTravel(level, player, state, tick);
+
+    if (auto tfDim = twilightDimensionType(level); tfDim.has_value()) {
+        maintainTwilightDimension(level, player, *tfDim);
+    }
 }
 
 } // namespace twilightforest

@@ -21,6 +21,10 @@ The mod is **still in a very early stage (Alpha)**: a large amount of content is
 ---
 
 ## Screenshots / 截图
+**A lit Twilight Portal surrounded by flowers**
+**点亮后的暮色传送门**
+
+![A lit Twilight Portal](screenshot/img2.png)
 
 **The Twilight Forest — rivers, Twilight Oaks and Canopy Trees**
 **暮色森林：河流、暮色橡木与苍穹木**
@@ -31,10 +35,13 @@ The mod is **still in a very early stage (Alpha)**: a large amount of content is
 **巫妖塔**
 ![The Twilight Forest](screenshot/img5.png)
 
-**A lit Twilight Portal surrounded by flowers**
-**点亮后的暮色传送门**
+![The Twilight Forest](screenshot/img6.png)
 
-![A lit Twilight Portal](screenshot/img2.png)
+**Naga**
+**娜迦**
+
+![The Twilight Forest](screenshot/img8.png)
+
 
 **Twilight Forest blocks in the creative inventory**
 **创造模式物品栏里的暮色森林方块**

@@ -28,6 +28,10 @@ namespace twilightforest {
 
 namespace {
 uint64_t gLevelTick = 0;
+
+// 隔离测试开关：false = 不生成 BOSS、也不跑 BOSS AI。
+// 用来判断崩溃到底来自建筑生成还是 BOSS 逻辑。
+constexpr bool kBossContentEnabled = true;
 }
 
 TwilightForest& TwilightForest::getInstance() {
@@ -160,6 +164,14 @@ bool TwilightForest::enable() {
                 onPlayerTick(level, player, tick, true);
                 return true;
             });
+
+            if (kBossContentEnabled) {
+                // 排队的 BOSS 生成（区块生成阶段不能直接 addEntity）
+                worldgen::flushPendingBossSpawns(level);
+
+                // 娜迦 / 巫妖的特殊行为
+                bossai::tick(level);
+            }
 
             // 暮色次元锁夜（玩家在次元里时把世界时间钉在夜里）
             updateTwilightNight(level);

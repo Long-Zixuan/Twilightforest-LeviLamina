@@ -148,11 +148,19 @@ Blocks loadBlocks() {
 }
 
 void put(BlockSource& src, int x, int y, int z, Block const* block) {
-    if (block != nullptr) {
-        src.setBlockAndRetainCompatibleBlockActor(BlockPos{x, y, z}, *block, 3);
+    if (block == nullptr) {
+        return;
     }
+    BlockPos const pos{x, y, z};
+    Block const&  current = src.getBlock(pos);
+    if (&current == block) {
+        return; // same block state already there, skip the write
+    }
+    if (block->isAir() && current.isAir()) {
+        return;
+    }
+    src.setBlockAndRetainCompatibleBlockActor(pos, *block, 3);
 }
-
 void putIfAir(BlockSource& src, int x, int y, int z, Block const* block) {
     if (block != nullptr && src.getBlock(BlockPos{x, y, z}).isAir()) {
         src.setBlockAndRetainCompatibleBlockActor(BlockPos{x, y, z}, *block, 3);
@@ -802,7 +810,17 @@ void maybeBuildStructure(Dimension& dim, BlockSource& src, Blocks const& b, int 
     int const cellX = cellIndexOf(x);
     int const cellZ = cellIndexOf(z);
 
-    if (structureIsTower(cellX, cellZ)) {
+    bool const tower = structureIsTower(cellX, cellZ);
+    TwilightForest::getInstance().getSelf().getLogger().info(
+        "landmark cell {} {} -> {} at {} {} y {}",
+        cellX,
+        cellZ,
+        tower ? "lich tower" : "naga courtyard",
+        x,
+        z,
+        groundY
+    );
+    if (tower) {
         buildLichTower(dim, src, b, x, z, groundY);
     } else {
         buildNagaCourtyard(dim, src, b, x, z, groundY);
@@ -937,7 +955,6 @@ void flushPendingBossSpawns(Level& level) {
 
     std::vector<PendingBossSpawn> pending;
     pending.swap(gPendingBossSpawns);
-    TwilightForest::getInstance().getSelf().getLogger().info("flushing {} pending boss spawn(s)", pending.size());
 
     for (auto request : pending) {
         auto dimension = level.getOrCreateDimension(request.dimensionType).lock();
@@ -945,43 +962,38 @@ void flushPendingBossSpawns(Level& level) {
             continue;
         }
 
-        BlockSource& src = dimension->getBlockSourceFromMainChunkSource();
-        BlockPos const pos{request.x, request.y, request.z};
-
-        // The requested spot can still be inside the structure (or the chunk may
-        // not be loaded yet). Look upwards for open space, then retry a limited
-        // number of times before giving up.
-        BlockPos spawnPos = pos;
-        bool     open     = false;
-        for (int dy = 0; dy <= 8; ++dy) {
-            BlockPos const probe{request.x, request.y + dy, request.z};
-            if (src.getBlock(probe).isAir() && src.getBlock(BlockPos{request.x, request.y + dy + 1, request.z}).isAir()) {
-                spawnPos = probe;
-                open     = true;
+        // Only touch the structure once a player is close enough that its chunks
+        // are loaded. Reading blocks of unloaded chunks is what crashed here.
+        bool near = false;
+        for (Actor* actor : level.getRuntimeActorList()) {
+            if (actor == nullptr || !actor->isPlayer()) {
+                continue;
+            }
+            if (actor->getDimension().getDimensionId() != request.dimensionType) {
+                continue;
+            }
+            Vec3 const& p  = actor->getPosition();
+            float       dx = p.x - static_cast<float>(request.x);
+            float       dz = p.z - static_cast<float>(request.z);
+            if (dx * dx + dz * dz < 96.0f * 96.0f) {
+                near = true;
                 break;
             }
         }
 
-        if (!open) {
-            ++request.attempts;
-            if (request.attempts <= 40) {
-                gPendingBossSpawns.push_back(request);
-            } else {
-                TwilightForest::getInstance().getSelf().getLogger().warn(
-                    "boss spawn gave up at {} {} {}",
-                    request.x,
-                    request.y,
-                    request.z
-                );
-            }
+        if (!near) {
+            gPendingBossSpawns.push_back(request);
             continue;
         }
 
-        Vec3 const where{static_cast<float>(spawnPos.x) + 0.5f, static_cast<float>(spawnPos.y), static_cast<float>(spawnPos.z) + 0.5f};
+        Vec3 const where{
+            static_cast<float>(request.x) + 0.5f,
+            static_cast<float>(request.y),
+            static_cast<float>(request.z) + 0.5f
+        };
         spawnBossNow(level, *dimension, where, request.lich);
     }
 }
-
 std::optional<BlockPos> findNearestStructure(int fromX, int fromZ, bool tower) {
     constexpr int cellSize = kCellChunks * 16;
 

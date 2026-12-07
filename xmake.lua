@@ -1,4 +1,4 @@
-add_rules("mode.debug", "mode.release")
+﻿add_rules("mode.debug", "mode.release")
 
 add_repositories("levimc-repo https://github.com/LiteLDev/xmake-repo.git")
 
@@ -18,7 +18,7 @@ if not has_config("vs_runtime") then
 end
 
 target("twilightforest")
-    set_version("1.0.0")
+    set_version("2.0.0")
     add_rules("@levibuildscript/linkrule")
     add_rules("@levibuildscript/modpacker")
     if is_plat("windows") then

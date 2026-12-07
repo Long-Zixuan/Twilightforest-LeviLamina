@@ -149,13 +149,13 @@ void tickLich(Level& level, Actor& lich, BossState& state) {
         float const angle   = static_cast<float>(state.teleportTimer * 7) * 0.1f;
         Vec3        dest{tp.x + std::cos(angle) * 9.0f, tp.y + 1.0f, tp.z + std::sin(angle) * 9.0f};
         lich.teleportTo(dest, true, 0, 0, true);
-        level.spawnParticleEffect("minecraft:basic_flame_particle", dest, nullptr);
+        level.spawnParticleEffect("minecraft:basic_flame_particle", dest, &lich.getDimension());
     }
 
     // magic bolt
     if (--state.shootTimer <= 0) {
         state.shootTimer = 80;
-        level.spawnParticleEffect("minecraft:basic_flame_particle", Vec3{tp.x, tp.y + 1.0f, tp.z}, nullptr);
+        level.spawnParticleEffect("minecraft:basic_flame_particle", Vec3{tp.x, tp.y + 1.0f, tp.z}, &lich.getDimension());
         hurtPlayer(*target, 6.0f);
     }
 }

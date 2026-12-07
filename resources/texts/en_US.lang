@@ -5,11 +5,18 @@ tile.twilightforest:twilight_oak_planks.name=Twilight Oak Planks
 tile.twilightforest:canopy_log.name=Canopy Log
 tile.twilightforest:canopy_leaves.name=Canopy Leaves
 tile.twilightforest:canopy_planks.name=Canopy Planks
+tile.twilightforest:naga_trophy.name=Naga Trophy
+tile.twilightforest:lich_trophy.name=Lich Trophy
 
 entity.twilightforest:naga.name=Naga
 entity.twilightforest:lich.name=Twilight Lich
+item.twilightforest:naga_trophy.name=Naga Trophy
+item.twilightforest:lich_trophy.name=Lich Trophy
 
 tf.command.found={0}: {1} {2} {3} ({4} blocks away)
 tf.command.not_found=No {0} found nearby
 tf.command.naga=Naga Courtyard
 tf.command.lich=Lich Tower
+
+action.interact.twilightforest:naga_trophy=You have slain the Naga!
+action.interact.twilightforest:lich_trophy=You have slain the Twilight Lich!

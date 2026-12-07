@@ -1,15 +1,34 @@
 #include "mod/WorldGen.h"
 
+#include "mod/Blueprints.h"
+#include "mod/BossAI.h"
+#include "mod/TwilightForest.h"
+#include "mod/TowerBlueprint.h"
+#include "mod/TowerBlueprintB.h"
+#include "mod/SaveBlueprint_tower.h"
+#include "mod/SaveBlueprint_courtyard.h"
 #include "mod/PortalLogic.h"
 
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/dimension/Dimension.h"
 
+#include "mc/deps/core/math/Vec2.h"
+#include "mc/deps/core/math/Vec3.h"
+#include "mc/deps/ecs/gamerefs_entity/GameRefsEntity.h"
+#include "mc/world/actor/ActorDefinitionIdentifier.h"
+#include "mc/world/actor/Actor.h"
+#include "mc/world/actor/ActorFactory.h"
+#include "mc/world/level/DimensionManager.h"
+#include "mc/world/level/Level.h"
+
 #include <cmath>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace twilightforest::worldgen {
 
@@ -139,6 +158,11 @@ void putIfAir(BlockSource& src, int x, int y, int z, Block const* block) {
         src.setBlockAndRetainCompatibleBlockActor(BlockPos{x, y, z}, *block, 3);
     }
 }
+
+// 前向声明：建筑时要把所在范围压平
+void flattenArea(BlockSource& src, int cx, int cz, int radius, int groundY, int above, int below);
+void addCourtyardDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY);
+void addTowerDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY, int H);
 
 // ---------------------------------------------------------------- 高度场
 float heightNoise(int x, int z) {
@@ -507,6 +531,284 @@ uint64_t chunkKey(int chunkX, int chunkZ) {
     return (static_cast<uint64_t>(static_cast<uint32_t>(chunkX)) << 32) | static_cast<uint32_t>(chunkZ);
 }
 
+// ---------------------------------------------------------------- 地标建筑（娜迦庭院 / 巫妖塔）
+struct PendingBossSpawn {
+    DimensionType dimensionType{};
+    int         x = 0;
+    int         y = 0;
+    int         z = 0;
+    bool        lich = false;
+    int         attempts = 0;
+};
+
+std::vector<PendingBossSpawn> gPendingBossSpawns;
+
+void spawnBoss(Dimension& dim, BlockSource& src, int x, int y, int z, std::string_view id) {
+    // During chunk generation entities added to the level are dropped, so queue
+    // the spawn and let flushPendingBossSpawns() do it on a level tick.
+    PendingBossSpawn request{};
+    request.dimensionType = src.getDimension().getDimensionId();
+    request.x           = x;
+    request.y           = y;
+    request.z           = z;
+    request.lich        = id == "twilightforest:lich";
+    gPendingBossSpawns.push_back(request);
+
+    (void)dim;
+    (void)src;
+}
+
+// 娜迦庭院：33x33 石砖地面 + 三格高树篱围墙（四面留门）+ 中心台座
+int placeBlueprint(BlockSource& src, Blocks const& b, int cx, int cz, int groundY, std::string_view text) {
+    Block const* stone = blockById("minecraft:stone_bricks");
+    Block const* mossy = blockById("minecraft:mossy_stone_bricks");
+    Block const* hedge = blockById("twilightforest:canopy_leaves");
+    Block const* log   = blockById("twilightforest:twilight_oak_log");
+    Block const* air   = b.air;
+
+    std::vector<std::string> layerRows;
+    int                      layerIndex = 0;
+    int                      spawnLayer = -1;
+    char                     prevCentre = '#';
+
+    auto flushLayer = [&]() {
+        if (layerRows.empty()) {
+            return;
+        }
+        int const d = static_cast<int>(layerRows.size());
+        int const w = static_cast<int>(layerRows[0].size());
+
+        char const centre = layerRows[d / 2][w / 2];
+        if (centre == 'A' && prevCentre != 'A' && prevCentre != '.') {
+            spawnLayer = layerIndex;
+        }
+        prevCentre = centre;
+        for (int z = 0; z < d; ++z) {
+            std::string const& row = layerRows[z];
+            for (int x = 0; x < w && x < static_cast<int>(row.size()); ++x) {
+                char const ch = row[x];
+                Block const* blk = nullptr;
+                switch (ch) {
+                case '#':
+                    blk = stone;
+                    break;
+                case 'M':
+                    blk = mossy;
+                    break;
+                case 'H':
+                    blk = hedge;
+                    break;
+                case 'L':
+                    blk = log;
+                    break;
+                case 'A':
+                    blk = air;
+                    break;
+                case 'G':
+                    blk = blockById("minecraft:glass");
+                    break;
+                case 'R':
+                    blk = blockById("minecraft:red_wool");
+                    break;
+                case 'W':
+                    blk = blockById("twilightforest:twilight_oak_planks");
+                    break;
+                case 'F':
+                    blk = blockById("minecraft:oak_fence");
+                    break;
+                case 'D':
+                    blk = blockById("minecraft:dirt");
+                    break;
+                default:
+                    continue;
+                }
+                if (blk == nullptr) {
+                    continue;
+                }
+                put(src, cx + x - w / 2, groundY + layerIndex, cz + z - d / 2, blk);
+            }
+        }
+        layerRows.clear();
+        ++layerIndex;
+    };
+
+    std::string line;
+    for (size_t i = 0; i <= text.size(); ++i) {
+        if (i == text.size() || text[i] == '\n') {
+            if (line == "==") {
+                flushLayer();
+            } else if (!line.empty()) {
+                layerRows.push_back(line);
+            }
+            line.clear();
+        } else if (text[i] != '\r') {
+            line.push_back(text[i]);
+        }
+    }
+    flushLayer();
+    return spawnLayer;
+}
+
+void buildNagaCourtyard(Dimension& dim, BlockSource& src, Blocks const& b, int cx, int cz, int groundY) {
+    // exact copy of the naga courtyard from the Java save (113x13x113)
+    flattenArea(src, cx, cz, 54, groundY, 6, 10);
+    int const spawnY = placeBlueprint(src, b, cx, cz, groundY - 5, blueprints::kNagaCourtyardSave);
+    spawnBoss(dim, src, cx, (spawnY >= 0 ? groundY - 5 + spawnY : groundY + 1), cz, "twilightforest:naga");
+}
+void buildLichTower(Dimension& dim, BlockSource& src, Blocks const& b, int cx, int cz, int groundY) {
+    // exact copy of the tower from the Java save (62x76x62), stamped as a fixed blueprint
+    flattenArea(src, cx, cz, 20, groundY, 4, 8);
+    int const spawnY = placeBlueprint(src, b, cx, cz, groundY - 9, blueprints::kLichTowerSave);
+    spawnBoss(dim, src, cx, (spawnY >= 0 ? groundY - 9 + spawnY : groundY + 60), cz, "twilightforest:lich");
+}
+
+constexpr int kCellChunks = 16;
+bool structureIsTower(int cellX, int cellZ) { return (hash64(cellX, cellZ, 0x51ull) & 1ull) == 1ull; }
+
+// 128-block cell index (floor division), shared by generation and /tffind
+int cellIndexOf(int blockCoord) { return blockCoord >= 0 ? blockCoord / 256 : -((-blockCoord + 255) / 256); }
+
+// 把建筑范围压平：上方挖空、下方填土，避免山地把建筑埋掉
+void flattenArea(BlockSource& src, int cx, int cz, int radius, int groundY, int above, int below) {
+    Block const* dirt = blockById("minecraft:dirt");
+    Block const* air  = blockById("minecraft:air");
+    if (!dirt || !air) {
+        return;
+    }
+
+    for (int dx = -radius; dx <= radius; ++dx) {
+        for (int dz = -radius; dz <= radius; ++dz) {
+            for (int dy = 1; dy <= above; ++dy) {
+                put(src, cx + dx, groundY + dy, cz + dz, air);
+            }
+            for (int dy = 1; dy <= below; ++dy) {
+                put(src, cx + dx, groundY - dy, cz + dz, dirt);
+            }
+        }
+    }
+}
+
+void addCourtyardDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY) {
+    Block const* brick = blockById("minecraft:stone_bricks");
+    Block const* mossy = blockById("minecraft:mossy_stone_bricks");
+    Block const* hedge = blockById("twilightforest:canopy_leaves");
+    if (!brick || !mossy || !hedge) {
+        return;
+    }
+
+    constexpr int R = 16;
+
+    // four corner towers
+    int const corners[4][2] = {{-R, -R}, {R, -R}, {-R, R}, {R, R}};
+    for (auto const& c : corners) {
+        for (int dx = -2; dx <= 2; ++dx) {
+            for (int dz = -2; dz <= 2; ++dz) {
+                bool const edge = (std::abs(dx) == 2 || std::abs(dz) == 2);
+                if (!edge) {
+                    continue;
+                }
+                for (int dy = 1; dy <= 6; ++dy) {
+                    put(src, cx + c[0] + dx, groundY + dy, cz + c[1] + dz, (dy == 6 ? mossy : brick));
+                }
+            }
+        }
+    }
+
+    // cross paths
+    for (int i = -R + 1; i <= R - 1; ++i) {
+        put(src, cx + i, groundY, cz, mossy);
+        put(src, cx, groundY, cz + i, mossy);
+    }
+
+    // four inner pillars
+    int const px[4] = {-8, 8, -8, 8};
+    int const pz[4] = {-8, -8, 8, 8};
+    for (int i = 0; i < 4; ++i) {
+        for (int dy = 1; dy <= 4; ++dy) {
+            put(src, cx + px[i], groundY + dy, cz + pz[i], brick);
+        }
+    }
+}
+
+void addTowerDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY, int H) {
+    Block const* brick = blockById("minecraft:stone_bricks");
+    Block const* hedge = blockById("twilightforest:canopy_leaves");
+    Block const* air   = b.air;
+    if (!brick || !hedge || !air) {
+        return;
+    }
+
+    constexpr int R = 6;
+
+    // windows on every floor, on all four sides
+    for (int dy = 3; dy <= H; dy += 5) {
+        for (int d = -1; d <= 1; ++d) {
+            put(src, cx + d, groundY + dy, cz - R, air);
+            put(src, cx + d, groundY + dy, cz + R, air);
+            put(src, cx - R, groundY + dy, cz + d, air);
+            put(src, cx + R, groundY + dy, cz + d, air);
+        }
+    }
+
+    // pyramid roof
+    for (int layer = 1; layer <= 3; ++layer) {
+        int const r = R - layer;
+        for (int dx = -r; dx <= r; ++dx) {
+            for (int dz = -r; dz <= r; ++dz) {
+                put(src, cx + dx, groundY + H + 1 + layer, cz + dz, brick);
+            }
+        }
+    }
+
+    // hedge yard fence with a gate on the south side
+    constexpr int Y = 10;
+    for (int dx = -Y; dx <= Y; ++dx) {
+        for (int dz = -Y; dz <= Y; ++dz) {
+            bool const edge = (std::abs(dx) == Y || std::abs(dz) == Y);
+            if (!edge) {
+                continue;
+            }
+            if (dz == Y && std::abs(dx) <= 1) {
+                continue;
+            }
+            for (int dy = 1; dy <= 2; ++dy) {
+                put(src, cx + dx, groundY + dy, cz + dz, hedge);
+            }
+        }
+    }
+}
+
+void maybeBuildStructure(Dimension& dim, BlockSource& src, Blocks const& b, int chunkX, int chunkZ) {
+    if (((chunkX % kCellChunks) + kCellChunks) % kCellChunks != kCellChunks / 2
+        || ((chunkZ % kCellChunks) + kCellChunks) % kCellChunks != kCellChunks / 2) {
+        return;
+    }
+
+    int const x = chunkX * 16 + 8;
+    int const z = chunkZ * 16 + 8;
+
+    // 中心或周围一圈任意一处是森林就算数（避免正好压在群系边界上）
+    bool forest = biomeAt(x, z) == Biome::Plains;
+    for (int dx = -16; dx <= 16 && !forest; dx += 16) {
+        for (int dz = -16; dz <= 16 && !forest; dz += 16) {
+            forest = biomeAt(x + dx, z + dz) == Biome::Plains;
+        }
+    }
+    if (!forest) {
+        return;
+    }
+
+    int const groundY = surfaceYFor(x, z);
+    int const cellX = cellIndexOf(x);
+    int const cellZ = cellIndexOf(z);
+
+    if (structureIsTower(cellX, cellZ)) {
+        buildLichTower(dim, src, b, x, z, groundY);
+    } else {
+        buildNagaCourtyard(dim, src, b, x, z, groundY);
+    }
+}
+
 } // namespace
 
 // ---------------------------------------------------------------- 公开接口
@@ -568,6 +870,9 @@ void ensureChunk(Dimension& dim, int chunkX, int chunkZ) {
     decorateGround(src, b, chunkX, chunkZ, centerBiome, decorRng);
     decorateWater(src, b, chunkX, chunkZ, decorRng);
 
+    // landmark structures (naga courtyard / lich tower), forest biome only
+    maybeBuildStructure(dim, src, b, chunkX, chunkZ);
+
     if (!src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir()) {
         done.insert(key);
     }
@@ -592,6 +897,130 @@ void ensureAround(Dimension& dim, BlockPos const& center, int budget) {
             }
         }
     }
+}
+
+// 找一个最近的地标（tower=true 巫妖塔，false 娜迦庭院），给定位指令用
+// 处理排队中的 BOSS 生成（由 level tick 调用，此时区块已加载、实体可正常加入）
+bool spawnBossNow(Level& level, Dimension& dimension, Vec3 const& pos, bool lich) {
+    BlockSource& src = dimension.getBlockSourceFromMainChunkSource();
+
+    ActorDefinitionIdentifier const ident{std::string{lich ? "twilightforest:lich" : "twilightforest:naga"}};
+    auto entity = level.getActorFactory().createSpawnedActor(ident, nullptr, pos, Vec2{0.0f, 0.0f});
+    if (!entity) {
+        TwilightForest::getInstance().getSelf().getLogger().warn(
+            "boss spawn failed: createSpawnedActor returned null ({})",
+            lich ? "lich" : "naga"
+        );
+        return false;
+    }
+
+    if (Actor* spawned = level.addEntity(src, std::move(entity)); spawned != nullptr) {
+        bossai::registerBoss(spawned->getOrCreateUniqueID().rawID, lich ? bossai::Kind::Lich : bossai::Kind::Naga);
+        TwilightForest::getInstance().getSelf().getLogger().info(
+            "boss spawned: {} at {:.1f} {:.1f} {:.1f}",
+            lich ? "lich" : "naga",
+            pos.x,
+            pos.y,
+            pos.z
+        );
+        return true;
+    }
+
+    TwilightForest::getInstance().getSelf().getLogger().warn("boss spawn failed: addEntity returned null");
+    return false;
+}
+
+void flushPendingBossSpawns(Level& level) {
+    if (gPendingBossSpawns.empty()) {
+        return;
+    }
+
+    std::vector<PendingBossSpawn> pending;
+    pending.swap(gPendingBossSpawns);
+    TwilightForest::getInstance().getSelf().getLogger().info("flushing {} pending boss spawn(s)", pending.size());
+
+    for (auto request : pending) {
+        auto dimension = level.getOrCreateDimension(request.dimensionType).lock();
+        if (!dimension) {
+            continue;
+        }
+
+        BlockSource& src = dimension->getBlockSourceFromMainChunkSource();
+        BlockPos const pos{request.x, request.y, request.z};
+
+        // The requested spot can still be inside the structure (or the chunk may
+        // not be loaded yet). Look upwards for open space, then retry a limited
+        // number of times before giving up.
+        BlockPos spawnPos = pos;
+        bool     open     = false;
+        for (int dy = 0; dy <= 8; ++dy) {
+            BlockPos const probe{request.x, request.y + dy, request.z};
+            if (src.getBlock(probe).isAir() && src.getBlock(BlockPos{request.x, request.y + dy + 1, request.z}).isAir()) {
+                spawnPos = probe;
+                open     = true;
+                break;
+            }
+        }
+
+        if (!open) {
+            ++request.attempts;
+            if (request.attempts <= 40) {
+                gPendingBossSpawns.push_back(request);
+            } else {
+                TwilightForest::getInstance().getSelf().getLogger().warn(
+                    "boss spawn gave up at {} {} {}",
+                    request.x,
+                    request.y,
+                    request.z
+                );
+            }
+            continue;
+        }
+
+        Vec3 const where{static_cast<float>(spawnPos.x) + 0.5f, static_cast<float>(spawnPos.y), static_cast<float>(spawnPos.z) + 0.5f};
+        spawnBossNow(level, *dimension, where, request.lich);
+    }
+}
+
+std::optional<BlockPos> findNearestStructure(int fromX, int fromZ, bool tower) {
+    constexpr int cellSize = kCellChunks * 16;
+
+    int const baseCellX = cellIndexOf(fromX);
+    int const baseCellZ = cellIndexOf(fromZ);
+
+    for (int r = 0; r <= 32; ++r) {
+        for (int dx = -r; dx <= r; ++dx) {
+            for (int dz = -r; dz <= r; ++dz) {
+                int const cheb = std::max(std::abs(dx), std::abs(dz));
+                if (cheb != r) {
+                    continue;
+                }
+
+                int const cellX = baseCellX + dx;
+                int const cellZ = baseCellZ + dz;
+                if (structureIsTower(cellX, cellZ) != tower) {
+                    continue;
+                }
+
+                // 和 maybeBuildStructure 保持一致：中心区块是 cell*8+4，坐标 = chunk*16+8
+                int const x = cellX * 256 + 136;
+                int const z = cellZ * 256 + 136;
+
+                bool forest = biomeAt(x, z) == Biome::Plains;
+                for (int ox = -16; ox <= 16 && !forest; ox += 16) {
+                    for (int oz = -16; oz <= 16 && !forest; oz += 16) {
+                        forest = biomeAt(x + ox, z + oz) == Biome::Plains;
+                    }
+                }
+                if (!forest) {
+                    continue;
+                }
+
+                return BlockPos{x, surfaceYFor(x, z) + 1, z};
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace twilightforest::worldgen

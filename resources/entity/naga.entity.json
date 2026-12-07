@@ -1,0 +1,23 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "twilightforest:naga",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/naga" },
+      "geometry": { "default": "geometry.twilightforest.naga" },
+      "animations": {
+        "idle": "animation.twilightforest.naga.idle",
+        "walk": "animation.twilightforest.naga.walk"
+      },
+      "scripts": {
+        "animate": [
+          { "idle": "query.modified_move_speed <= 0.1" },
+          { "walk": "query.modified_move_speed > 0.1" }
+        ]
+      },
+      "render_controllers": [ "controller.render.twilightforest" ],
+      "spawn_egg": { "base_color": "#2E7D32", "overlay_color": "#9CCC65" }
+    }
+  }
+}

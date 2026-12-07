@@ -4,35 +4,17 @@
     "padding": 8,
     "num_mip_levels": 0,
     "texture_data": {
-        "twilight_portal": {
-            "textures": "textures/blocks/twilight_portal"
-        },
-        "portal_barrier": {
-            "textures": "textures/blocks/portal_barrier"
-        },
-        "twilight_oak_log": {
-            "textures": "textures/blocks/twilight_oak_log"
-        },
-        "twilight_oak_log_top": {
-            "textures": "textures/blocks/twilight_oak_log_top"
-        },
-        "twilight_oak_leaves": {
-            "textures": "textures/blocks/twilight_oak_leaves"
-        },
-        "twilight_oak_planks": {
-            "textures": "textures/blocks/twilight_oak_planks"
-        },
-        "canopy_log": {
-            "textures": "textures/blocks/canopy_log"
-        },
-        "canopy_log_top": {
-            "textures": "textures/blocks/canopy_log_top"
-        },
-        "canopy_leaves": {
-            "textures": "textures/blocks/canopy_leaves"
-        },
-        "canopy_planks": {
-            "textures": "textures/blocks/canopy_planks"
-        }
+        "twilight_portal": { "textures": "textures/blocks/twilight_portal" },
+        "portal_barrier": { "textures": "textures/blocks/portal_barrier" },
+        "twilight_oak_log": { "textures": "textures/blocks/twilight_oak_log" },
+        "twilight_oak_log_top": { "textures": "textures/blocks/twilight_oak_log_top" },
+        "twilight_oak_leaves": { "textures": "textures/blocks/twilight_oak_leaves" },
+        "twilight_oak_planks": { "textures": "textures/blocks/twilight_oak_planks" },
+        "canopy_log": { "textures": "textures/blocks/canopy_log" },
+        "canopy_log_top": { "textures": "textures/blocks/canopy_log_top" },
+        "canopy_leaves": { "textures": "textures/blocks/canopy_leaves" },
+        "canopy_planks": { "textures": "textures/blocks/canopy_planks" },
+        "naga_trophy": { "textures": "textures/blocks/naga_trophy" },
+        "lich_trophy": { "textures": "textures/blocks/lich_trophy" }
     }
 }

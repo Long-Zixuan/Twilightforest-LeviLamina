@@ -5,3 +5,11 @@ tile.twilightforest:twilight_oak_planks.name=暮色橡木木板
 tile.twilightforest:canopy_log.name=苍穹木原木
 tile.twilightforest:canopy_leaves.name=苍穹木树叶
 tile.twilightforest:canopy_planks.name=苍穹木木板
+
+entity.twilightforest:naga.name=娜迦
+entity.twilightforest:lich.name=暮色巫妖
+
+tf.command.found={0}：{1} {2} {3}（距离 {4} 格）
+tf.command.not_found=附近没有找到{0}
+tf.command.naga=娜迦庭院
+tf.command.lich=巫妖塔

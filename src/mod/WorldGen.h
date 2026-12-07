@@ -2,6 +2,11 @@
 
 #include "mc/world/level/BlockPos.h"
 
+#include "mc/deps/core/math/Vec3.h"
+#include <optional>
+
+class Level;
+
 class Dimension;
 
 namespace twilightforest {
@@ -27,6 +32,15 @@ void ensureAround(Dimension& dim, BlockPos const& center, int budget);
 
 // 该区块是否已经有地层（跨存档判断，避免重复生成）
 bool hasTerrain(Dimension& dim, int chunkX, int chunkZ);
+
+// 找最近的地标（tower = true 巫妖塔，false 娜迦庭院）
+std::optional<BlockPos> findNearestStructure(int fromX, int fromZ, bool tower);
+
+// 处理排队中的 BOSS 生成
+void flushPendingBossSpawns(Level& level);
+
+// 立刻生成一个 BOSS（调试命令用）
+bool spawnBossNow(Level& level, Dimension& dimension, Vec3 const& pos, bool lich);
 
 } // namespace worldgen
 } // namespace twilightforest

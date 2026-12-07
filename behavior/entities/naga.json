@@ -1,0 +1,38 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "twilightforest:naga",
+      "is_spawnable": false,
+      "is_summonable": true
+    },
+    "components": {
+      "minecraft:type_family": { "family": ["monster", "twilightforest"] },
+      "minecraft:health": { "value": 120, "max": 120 },
+      "minecraft:attack": { "damage": 5 },
+      "minecraft:movement": { "value": 0.32 },
+      "minecraft:collision_box": { "width": 2.0, "height": 2.2 },
+      "minecraft:physics": {},
+      "minecraft:pushable": { "is_pushable": true, "is_pushable_by_piston": true },
+      "minecraft:knockback_resistance": { "value": 0.9 },
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": { "avoid_water": true, "avoid_damage_blocks": true },
+      "minecraft:jump.static": {},
+      "minecraft:can_climb": {},
+      "minecraft:follow_range": { "value": 48 },
+      "minecraft:loot": { "table": "loot_tables/entities/naga.json" },
+      "minecraft:behavior.float": { "priority": 0 },
+      "minecraft:behavior.melee_attack": { "priority": 1, "speed_multiplier": 1.2, "track_target": true },
+      "minecraft:behavior.nearest_attackable_target": {
+        "priority": 2,
+        "must_see": true,
+        "entity_types": [
+          { "filters": { "test": "is_family", "subject": "other", "value": "player" }, "max_dist": 24 }
+        ]
+      },
+      "minecraft:behavior.random_stroll": { "priority": 6, "speed_multiplier": 1.0 },
+      "minecraft:behavior.look_at_player": { "priority": 7, "look_distance": 12 },
+      "minecraft:behavior.random_look_around": { "priority": 8 }
+    }
+  }
+}

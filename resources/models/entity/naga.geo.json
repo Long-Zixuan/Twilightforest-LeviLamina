@@ -1,0 +1,48 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.twilightforest.naga",
+        "texture_width": 64,
+        "texture_height": 32,
+        "visible_bounds_width": 5,
+        "visible_bounds_height": 4,
+        "visible_bounds_offset": [0, 1.5, 0]
+      },
+      "bones": [
+        {
+          "name": "head",
+          "pivot": [0, 24, 0],
+          "cubes": [
+            { "origin": [-8, 20, -8], "size": [16, 16, 16], "uv": [0, 0] }
+          ]
+        },
+        {
+          "name": "segment1",
+          "parent": "head",
+          "pivot": [0, 24, 16],
+          "cubes": [
+            { "origin": [-8, 20, 8], "size": [16, 16, 16], "uv": [0, 0] }
+          ]
+        },
+        {
+          "name": "segment2",
+          "parent": "segment1",
+          "pivot": [0, 24, 32],
+          "cubes": [
+            { "origin": [-8, 20, 24], "size": [16, 16, 16], "uv": [0, 0] }
+          ]
+        },
+        {
+          "name": "segment3",
+          "parent": "segment2",
+          "pivot": [0, 24, 48],
+          "cubes": [
+            { "origin": [-8, 20, 40], "size": [16, 16, 16], "uv": [0, 0] }
+          ]
+        }
+      ]
+    }
+  ]
+}

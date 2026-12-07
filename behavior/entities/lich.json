@@ -1,0 +1,46 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "twilightforest:lich",
+      "is_spawnable": false,
+      "is_summonable": true
+    },
+    "components": {
+      "minecraft:type_family": { "family": ["monster", "twilightforest", "undead"] },
+      "minecraft:health": { "value": 100, "max": 100 },
+      "minecraft:attack": { "damage": 3 },
+      "minecraft:movement": { "value": 0.30 },
+      "minecraft:collision_box": { "width": 1.0, "height": 2.5 },
+      "minecraft:physics": {},
+      "minecraft:pushable": { "is_pushable": true, "is_pushable_by_piston": true },
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": { "avoid_water": true, "avoid_damage_blocks": true },
+      "minecraft:jump.static": {},
+      "minecraft:can_climb": {},
+      "minecraft:follow_range": { "value": 35 },
+      "minecraft:shooter": { "def": "minecraft:small_fireball" },
+      "minecraft:loot": { "table": "loot_tables/entities/lich.json" },
+      "minecraft:behavior.float": { "priority": 0 },
+      "minecraft:behavior.ranged_attack": {
+        "priority": 1,
+        "burst_shoot_count": 1,
+        "attack_interval_min": 2,
+        "attack_interval_max": 3,
+        "attack_radius": 16,
+        "speed_multiplier": 1.0
+      },
+      "minecraft:behavior.melee_attack": { "priority": 2, "speed_multiplier": 0.75, "track_target": true },
+      "minecraft:behavior.nearest_attackable_target": {
+        "priority": 3,
+        "must_see": true,
+        "entity_types": [
+          { "filters": { "test": "is_family", "subject": "other", "value": "player" }, "max_dist": 24 }
+        ]
+      },
+      "minecraft:behavior.random_stroll": { "priority": 6, "speed_multiplier": 1.0 },
+      "minecraft:behavior.look_at_player": { "priority": 7, "look_distance": 12 },
+      "minecraft:behavior.random_look_around": { "priority": 8 }
+    }
+  }
+}

@@ -6,8 +6,8 @@
         },
         "components": {
             "minecraft:dimension_height": {
-                "min_y": -64,
-                "height_range": 384
+                "min_y": -32,
+                "height_range": 288
             },
             "minecraft:generation": {
                 "generator_type": "void"
@@ -16,7 +16,7 @@
                 "biome": "minecraft:forest"
             },
             "minecraft:clouds": {
-                "height": 128
+                "height": 160
             }
         }
     }

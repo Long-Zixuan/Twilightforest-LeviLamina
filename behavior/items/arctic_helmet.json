@@ -1,0 +1,37 @@
+{
+    "format_version": "1.16.100",
+    "minecraft:item": {
+        "description": {
+            "identifier": "twilightforest:arctic_helmet",
+            "category": "Equipment"
+        },
+        "components": {
+            "minecraft:icon": {
+                "texture": "arctic_helmet"
+            },
+            "minecraft:display_name": {
+                "value": "item.twilightforest.arctic_helmet.name"
+            },
+            "minecraft:max_stack_size": 1,
+            "minecraft:durability": {
+                "max_durability": 165
+            },
+            "minecraft:armor": {
+                "protection": 3
+            },
+            "minecraft:wearable": {
+                "slot": "slot.armor.head"
+            },
+            "minecraft:repairable": {
+                "repair_items": [
+                    {
+                        "items": [
+                            "twilightforest:arctic_fur"
+                        ],
+                        "repair_amount": 41
+                    }
+                ]
+            }
+        }
+    }
+}

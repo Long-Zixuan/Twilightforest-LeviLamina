@@ -4,17 +4,236 @@
     "padding": 8,
     "num_mip_levels": 0,
     "texture_data": {
-        "twilight_portal": { "textures": "textures/blocks/twilight_portal" },
-        "portal_barrier": { "textures": "textures/blocks/portal_barrier" },
-        "twilight_oak_log": { "textures": "textures/blocks/twilight_oak_log" },
-        "twilight_oak_log_top": { "textures": "textures/blocks/twilight_oak_log_top" },
-        "twilight_oak_leaves": { "textures": "textures/blocks/twilight_oak_leaves" },
-        "twilight_oak_planks": { "textures": "textures/blocks/twilight_oak_planks" },
-        "canopy_log": { "textures": "textures/blocks/canopy_log" },
-        "canopy_log_top": { "textures": "textures/blocks/canopy_log_top" },
-        "canopy_leaves": { "textures": "textures/blocks/canopy_leaves" },
-        "canopy_planks": { "textures": "textures/blocks/canopy_planks" },
-        "naga_trophy": { "textures": "textures/blocks/naga_trophy" },
-        "lich_trophy": { "textures": "textures/blocks/lich_trophy" }
+        "twilight_portal": {
+            "textures": "textures/blocks/twilight_portal"
+        },
+        "portal_barrier": {
+            "textures": "textures/blocks/portal_barrier"
+        },
+        "twilight_oak_log": {
+            "textures": "textures/blocks/twilight_oak_log"
+        },
+        "twilight_oak_log_top": {
+            "textures": "textures/blocks/twilight_oak_log_top"
+        },
+        "twilight_oak_leaves": {
+            "textures": "textures/blocks/twilight_oak_leaves"
+        },
+        "twilight_oak_planks": {
+            "textures": "textures/blocks/twilight_oak_planks"
+        },
+        "canopy_log": {
+            "textures": "textures/blocks/canopy_log"
+        },
+        "canopy_log_top": {
+            "textures": "textures/blocks/canopy_log_top"
+        },
+        "canopy_leaves": {
+            "textures": "textures/blocks/canopy_leaves"
+        },
+        "canopy_planks": {
+            "textures": "textures/blocks/canopy_planks"
+        },
+        "darkwood_log": {
+            "textures": "textures/blocks/darkwood_log"
+        },
+        "darkwood_log_top": {
+            "textures": "textures/blocks/darkwood_log_top"
+        },
+        "darkwood_leaves": {
+            "textures": "textures/blocks/darkwood_leaves"
+        },
+        "darkwood_planks": {
+            "textures": "textures/blocks/darkwood_planks"
+        },
+        "naga_trophy": {
+            "textures": "textures/blocks/naga_trophy"
+        },
+        "lich_trophy": {
+            "textures": "textures/blocks/lich_trophy"
+        },
+        "time_log": {
+            "textures": "textures/blocks/time_log"
+        },
+        "time_log_top": {
+            "textures": "textures/blocks/time_log_top"
+        },
+        "time_leaves": {
+            "textures": "textures/blocks/time_leaves"
+        },
+        "time_planks": {
+            "textures": "textures/blocks/time_planks"
+        },
+        "transformation_log": {
+            "textures": "textures/blocks/transformation_log"
+        },
+        "transformation_log_top": {
+            "textures": "textures/blocks/transformation_log_top"
+        },
+        "transformation_leaves": {
+            "textures": "textures/blocks/transformation_leaves"
+        },
+        "transformation_planks": {
+            "textures": "textures/blocks/transformation_planks"
+        },
+        "mining_log": {
+            "textures": "textures/blocks/mining_log"
+        },
+        "mining_log_top": {
+            "textures": "textures/blocks/mining_log_top"
+        },
+        "mining_leaves": {
+            "textures": "textures/blocks/mining_leaves"
+        },
+        "mining_planks": {
+            "textures": "textures/blocks/mining_planks"
+        },
+        "sorting_log": {
+            "textures": "textures/blocks/sorting_log"
+        },
+        "sorting_log_top": {
+            "textures": "textures/blocks/sorting_log_top"
+        },
+        "sorting_leaves": {
+            "textures": "textures/blocks/sorting_leaves"
+        },
+        "sorting_planks": {
+            "textures": "textures/blocks/sorting_planks"
+        },
+        "mazestone": {
+            "textures": "textures/blocks/mazestone"
+        },
+        "mazestone_brick": {
+            "textures": "textures/blocks/mazestone_brick"
+        },
+        "mazestone_mosaic": {
+            "textures": "textures/blocks/mazestone_mosaic"
+        },
+        "castle_brick": {
+            "textures": "textures/blocks/castle_brick"
+        },
+        "cracked_castle_brick": {
+            "textures": "textures/blocks/cracked_castle_brick"
+        },
+        "mossy_castle_brick": {
+            "textures": "textures/blocks/mossy_castle_brick"
+        },
+        "worn_castle_brick": {
+            "textures": "textures/blocks/worn_castle_brick"
+        },
+        "trollsteinn": {
+            "textures": "textures/blocks/trollsteinn"
+        },
+        "nagastone": {
+            "textures": "textures/blocks/nagastone"
+        },
+        "towerwood": {
+            "textures": "textures/blocks/towerwood"
+        },
+        "fluffy_cloud": {
+            "textures": "textures/blocks/fluffy_cloud"
+        },
+        "root": {
+            "textures": "textures/blocks/root"
+        },
+        "moonworm": {
+            "textures": "textures/blocks/moonworm"
+        },
+        "aurora_pillar": {
+            "textures": "textures/blocks/aurora_pillar"
+        },
+        "aurora_pillar_top": {
+            "textures": "textures/blocks/aurora_pillar_top"
+        },
+        "ironwood_block": {
+            "textures": "textures/blocks/ironwood_block"
+        },
+        "steeleaf_block": {
+            "textures": "textures/blocks/steeleaf_block"
+        },
+        "knightmetal_block": {
+            "textures": "textures/blocks/knightmetal_block"
+        },
+        "fiery_block": {
+            "textures": "textures/blocks/fiery_block"
+        },
+        "carminite_block": {
+            "textures": "textures/blocks/carminite_block"
+        },
+        "arctic_fur_block": {
+            "textures": "textures/blocks/arctic_fur_block"
+        },
+        "castleblock_tile": {
+            "textures": "textures/blocks/castleblock_tile"
+        },
+        "bold_castle_brick_tile": {
+            "textures": "textures/blocks/bold_castle_brick_tile"
+        },
+        "castle_roof_tile": {
+            "textures": "textures/blocks/castle_roof_tile"
+        },
+        "thick_castle_brick": {
+            "textures": "textures/blocks/thick_castle_brick"
+        },
+        "encased_towerwood": {
+            "textures": "textures/blocks/encased_towerwood"
+        },
+        "cracked_towerwood": {
+            "textures": "textures/blocks/cracked_towerwood"
+        },
+        "mossy_towerwood": {
+            "textures": "textures/blocks/mossy_towerwood"
+        },
+        "cracked_mazestone": {
+            "textures": "textures/blocks/cracked_mazestone"
+        },
+        "cut_mazestone": {
+            "textures": "textures/blocks/cut_mazestone"
+        },
+        "decorative_mazestone": {
+            "textures": "textures/blocks/decorative_mazestone"
+        },
+        "mossy_mazestone": {
+            "textures": "textures/blocks/mossy_mazestone"
+        },
+        "mazestone_border": {
+            "textures": "textures/blocks/mazestone_border"
+        },
+        "mazestone_large_brick": {
+            "textures": "textures/blocks/mazestone_large_brick"
+        },
+        "underbrick": {
+            "textures": "textures/blocks/underbrick"
+        },
+        "underbrick_floor": {
+            "textures": "textures/blocks/underbrick_floor"
+        },
+        "cracked_underbrick": {
+            "textures": "textures/blocks/cracked_underbrick"
+        },
+        "mossy_underbrick": {
+            "textures": "textures/blocks/mossy_underbrick"
+        },
+        "deadrock": {
+            "textures": "textures/blocks/deadrock"
+        },
+        "cracked_deadrock": {
+            "textures": "textures/blocks/cracked_deadrock"
+        },
+        "weathered_deadrock": {
+            "textures": "textures/blocks/weathered_deadrock"
+        },
+        "snowy_cloud": {
+            "textures": "textures/blocks/snowy_cloud"
+        },
+        "rainy_cloud": {
+            "textures": "textures/blocks/rainy_cloud"
+        },
+        "wispy_cloud": {
+            "textures": "textures/blocks/wispy_cloud"
+        },
+        "trollsteinn_light": {
+            "textures": "textures/blocks/trollsteinn_light"
+        }
     }
 }

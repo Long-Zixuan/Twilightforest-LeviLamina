@@ -9,6 +9,7 @@
     "components": {
       "minecraft:type_family": { "family": ["monster", "twilightforest", "undead"] },
       "minecraft:health": { "value": 100, "max": 100 },
+      "minecraft:boss": { "should_darken_sky": false, "hud_range": 64 },
       "minecraft:attack": { "damage": 3 },
       "minecraft:movement": { "value": 0.30 },
       "minecraft:collision_box": { "width": 1.0, "height": 2.5 },

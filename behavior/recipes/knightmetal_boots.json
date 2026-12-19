@@ -1,0 +1,23 @@
+{
+    "format_version": "1.12",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "twilightforest:knightmetal_boots"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "pattern": [
+            "X X",
+            "X X"
+        ],
+        "key": {
+            "X": {
+                "item": "twilightforest:knightmetal_ingot"
+            }
+        },
+        "result": {
+            "item": "twilightforest:knightmetal_boots"
+        }
+    }
+}

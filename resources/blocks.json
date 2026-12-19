@@ -1,5 +1,9 @@
 {
-    "format_version": [1, 1, 0],
+    "format_version": [
+        1,
+        1,
+        0
+    ],
     "twilightforest:twilight_oak_log": {
         "sound": "wood"
     },
@@ -17,5 +21,182 @@
     },
     "twilightforest:canopy_leaves": {
         "sound": "grass"
+    },
+    "twilightforest:darkwood_log": {
+        "sound": "wood"
+    },
+    "twilightforest:darkwood_planks": {
+        "sound": "wood"
+    },
+    "twilightforest:darkwood_leaves": {
+        "sound": "grass"
+    },
+    "twilightforest:time_log": {
+        "sound": "wood"
+    },
+    "twilightforest:time_planks": {
+        "sound": "wood"
+    },
+    "twilightforest:time_leaves": {
+        "sound": "grass"
+    },
+    "twilightforest:transformation_log": {
+        "sound": "wood"
+    },
+    "twilightforest:transformation_planks": {
+        "sound": "wood"
+    },
+    "twilightforest:transformation_leaves": {
+        "sound": "grass"
+    },
+    "twilightforest:mining_log": {
+        "sound": "wood"
+    },
+    "twilightforest:mining_planks": {
+        "sound": "wood"
+    },
+    "twilightforest:mining_leaves": {
+        "sound": "grass"
+    },
+    "twilightforest:sorting_log": {
+        "sound": "wood"
+    },
+    "twilightforest:sorting_planks": {
+        "sound": "wood"
+    },
+    "twilightforest:sorting_leaves": {
+        "sound": "grass"
+    },
+    "twilightforest:mazestone": {
+        "sound": "stone"
+    },
+    "twilightforest:mazestone_brick": {
+        "sound": "stone"
+    },
+    "twilightforest:mazestone_mosaic": {
+        "sound": "stone"
+    },
+    "twilightforest:castle_brick": {
+        "sound": "stone"
+    },
+    "twilightforest:cracked_castle_brick": {
+        "sound": "stone"
+    },
+    "twilightforest:mossy_castle_brick": {
+        "sound": "stone"
+    },
+    "twilightforest:worn_castle_brick": {
+        "sound": "stone"
+    },
+    "twilightforest:trollsteinn": {
+        "sound": "stone"
+    },
+    "twilightforest:nagastone": {
+        "sound": "stone"
+    },
+    "twilightforest:towerwood": {
+        "sound": "stone"
+    },
+    "twilightforest:fluffy_cloud": {
+        "sound": "cloth"
+    },
+    "twilightforest:root": {
+        "sound": "stone"
+    },
+    "twilightforest:moonworm": {
+        "sound": "stone"
+    },
+    "twilightforest:aurora_pillar": {
+        "sound": "stone"
+    },
+    "twilightforest:ironwood_block": {
+        "sound": "metal"
+    },
+    "twilightforest:steeleaf_block": {
+        "sound": "metal"
+    },
+    "twilightforest:knightmetal_block": {
+        "sound": "metal"
+    },
+    "twilightforest:fiery_block": {
+        "sound": "metal"
+    },
+    "twilightforest:carminite_block": {
+        "sound": "metal"
+    },
+    "twilightforest:arctic_fur_block": {
+        "sound": "cloth"
+    },
+    "twilightforest:castleblock_tile": {
+        "sound": "stone"
+    },
+    "twilightforest:bold_castle_brick_tile": {
+        "sound": "stone"
+    },
+    "twilightforest:castle_roof_tile": {
+        "sound": "stone"
+    },
+    "twilightforest:thick_castle_brick": {
+        "sound": "stone"
+    },
+    "twilightforest:encased_towerwood": {
+        "sound": "stone"
+    },
+    "twilightforest:cracked_towerwood": {
+        "sound": "stone"
+    },
+    "twilightforest:mossy_towerwood": {
+        "sound": "stone"
+    },
+    "twilightforest:cracked_mazestone": {
+        "sound": "stone"
+    },
+    "twilightforest:cut_mazestone": {
+        "sound": "stone"
+    },
+    "twilightforest:decorative_mazestone": {
+        "sound": "stone"
+    },
+    "twilightforest:mossy_mazestone": {
+        "sound": "stone"
+    },
+    "twilightforest:mazestone_border": {
+        "sound": "stone"
+    },
+    "twilightforest:mazestone_large_brick": {
+        "sound": "stone"
+    },
+    "twilightforest:underbrick": {
+        "sound": "stone"
+    },
+    "twilightforest:underbrick_floor": {
+        "sound": "stone"
+    },
+    "twilightforest:cracked_underbrick": {
+        "sound": "stone"
+    },
+    "twilightforest:mossy_underbrick": {
+        "sound": "stone"
+    },
+    "twilightforest:deadrock": {
+        "sound": "stone"
+    },
+    "twilightforest:cracked_deadrock": {
+        "sound": "stone"
+    },
+    "twilightforest:weathered_deadrock": {
+        "sound": "stone"
+    },
+    "twilightforest:snowy_cloud": {
+        "sound": "cloth"
+    },
+    "twilightforest:rainy_cloud": {
+        "sound": "cloth"
+    },
+    "twilightforest:wispy_cloud": {
+        "sound": "cloth"
+    },
+    "twilightforest:trollsteinn_light": {
+        "sound": "stone"
     }
 }

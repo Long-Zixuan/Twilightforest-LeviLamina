@@ -580,26 +580,37 @@ void teleportPlayer(Level& level, Player& player, PlayerState& state, DimensionT
     auto const tfDim          = twilightDimensionType(level);
     bool const destIsTwilight = tfDim.has_value() && destType == *tfDim;
 
+    // 原版暮色森林：主世界坐标 /8 进入暮色、*8 返回，避免玩家落到中心最终城堡
+    int tx = x;
+    int tz = z;
+    if (destIsTwilight) {
+        tx = x / 8;
+        tz = z / 8;
+    } else {
+        tx = x * 8;
+        tz = z * 8;
+    }
+
     std::optional<BlockPos> portalPos;
 
     if (destIsTwilight) {
-        int const surfaceY = worldgen::surfaceY(x, z) + 1;
+        int const surfaceY = worldgen::surfaceY(tx, tz) + 1;
 
-        worldgen::ensureChunk(*destDim, x >> 4, z >> 4);
-        worldgen::ensureAround(*destDim, BlockPos{x, surfaceY, z}, 2);
+        worldgen::ensureChunk(*destDim, tx >> 4, tz >> 4);
+        worldgen::ensureAround(*destDim, BlockPos{tx, surfaceY, tz}, 2);
 
-        portalPos = findExistingPortal(src, x, z, surfaceY + 6, kFlatBedrockY);
+        portalPos = findExistingPortal(src, tx, tz, surfaceY + 6, kFlatBedrockY);
         if (!portalPos.has_value()) {
-            portalPos = makePortalAt(src, BlockPos{x, surfaceY, z});
+            portalPos = makePortalAt(src, BlockPos{tx, surfaceY, tz});
         }
     } else {
         // 先把目标区块拉起来，否则 getBlock 全是空气
-        src.getChunkAt(BlockPos{x, 200, z});
+        src.getChunkAt(BlockPos{tx, 200, tz});
 
-        int const surface = topGroundY(src, x, z);
-        portalPos         = findExistingPortal(src, x, z, surface + 8, surface - 12);
+        int const surface = topGroundY(src, tx, tz);
+        portalPos         = findExistingPortal(src, tx, tz, surface + 8, surface - 12);
         if (!portalPos.has_value()) {
-            portalPos = makePortalAt(src, BlockPos{x, surface + 1, z});
+            portalPos = makePortalAt(src, BlockPos{tx, surface + 1, tz});
         }
     }
 

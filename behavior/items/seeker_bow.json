@@ -1,0 +1,22 @@
+{
+    "format_version": "1.16.100",
+    "minecraft:item": {
+        "description": {
+            "identifier": "twilightforest:seeker_bow",
+            "category": "Equipment"
+        },
+        "components": {
+            "minecraft:icon": {
+                "texture": "seeker_bow"
+            },
+            "minecraft:display_name": {
+                "value": "item.twilightforest.seeker_bow.name"
+            },
+            "minecraft:max_stack_size": 1,
+            "minecraft:hand_equipped": true,
+            "minecraft:durability": {
+                "max_durability": 384
+            }
+        }
+    }
+}

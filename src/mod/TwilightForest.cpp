@@ -10,6 +10,7 @@
 #include "ll/api/command/CommandRegistrar.h"
 #include "ll/api/event/EventBus.h"
 #include "ll/api/event/player/PlayerJoinEvent.h"
+#include "ll/api/event/player/PlayerUseItemEvent.h"
 #include "ll/api/event/server/ServerStartedEvent.h"
 #include "ll/api/event/world/ServerLevelTickEvent.h"
 #include "ll/api/i18n/I18n.h"
@@ -17,6 +18,7 @@
 #include "ll/api/service/Bedrock.h"
 
 #include "mc/world/actor/player/Player.h"
+#include "mc/world/item/ItemStack.h"
 #include "mc/world/level/Level.h"
 
 #include <cmath>
@@ -146,6 +148,45 @@ bool TwilightForest::enable() {
         }
     );
 
+    // 权杖/弓：右键使用触发对应效果
+    ll::event::EventBus::getInstance().emplaceListener<ll::event::player::PlayerUseItemEvent>(
+        [](ll::event::player::PlayerUseItemEvent& event) {
+            std::string const name = event.item().getTypeName();
+
+            bossai::Scepter scepter;
+            bool            isScepter = true;
+            if (name == "twilightforest:twilight_scepter") {
+                scepter = bossai::Scepter::Twilight;
+            } else if (name == "twilightforest:lifedrain_scepter") {
+                scepter = bossai::Scepter::Lifedrain;
+            } else if (name == "twilightforest:zombie_scepter") {
+                scepter = bossai::Scepter::Zombie;
+            } else if (name == "twilightforest:fortification_scepter") {
+                scepter = bossai::Scepter::Fortification;
+            } else {
+                isScepter = false;
+            }
+            if (isScepter) {
+                bossai::useScepter(event.self(), scepter);
+                return;
+            }
+
+            bossai::Bow bow;
+            if (name == "twilightforest:triple_bow") {
+                bow = bossai::Bow::Triple;
+            } else if (name == "twilightforest:seeker_bow") {
+                bow = bossai::Bow::Seeker;
+            } else if (name == "twilightforest:ice_bow") {
+                bow = bossai::Bow::Ice;
+            } else if (name == "twilightforest:ender_bow") {
+                bow = bossai::Bow::Ender;
+            } else {
+                return;
+            }
+            bossai::useBow(event.self(), bow);
+        }
+    );
+
     ll::event::EventBus::getInstance().emplaceListener<ll::event::server::ServerStartedEvent>(
         [](ll::event::server::ServerStartedEvent&) {
             // 命令注册表只有在服务器起来之后才可用，放在这里注册可避免开服前崩溃
@@ -168,6 +209,9 @@ bool TwilightForest::enable() {
             if (kBossContentEnabled) {
                 // 排队的 BOSS 生成（区块生成阶段不能直接 addEntity）
                 worldgen::flushPendingBossSpawns(level);
+
+                // 排队的被动生物生成（森林里的野猪等）
+                worldgen::flushPendingPassiveSpawns(level);
 
                 // 娜迦 / 巫妖的特殊行为
                 bossai::tick(level);

@@ -30,10 +30,10 @@ inline constexpr int   kHintInterval     = 100;   // 失败提示的最小间隔
 
 // ---------------------------------------------------------------- 超平坦次元的地层
 // 第一层基岩、第二三层石头、第四层草方块（基岩版自定义次元只支持 void 生成器，地层由本模组铺设）
-inline constexpr int kFlatBedrockY = -64;
-inline constexpr int kFlatStoneY1  = -63;
-inline constexpr int kFlatStoneY2  = -62;
-inline constexpr int kFlatGrassY   = -61;
+inline constexpr int kFlatBedrockY = -3;
+inline constexpr int kFlatStoneY1  = -2;
+inline constexpr int kFlatStoneY2  = -1;
+inline constexpr int kFlatGrassY   = 0;
 inline constexpr int kFlatStandY   = kFlatGrassY + 1; // 站在草地上的脚部 Y
 inline constexpr int kFlatRadius   = 1;               // 以目标区块为中心铺设 ±1 个区块
 

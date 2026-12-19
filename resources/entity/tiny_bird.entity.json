@@ -1,0 +1,23 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "twilightforest:tiny_bird",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/tiny_bird" },
+      "geometry": { "default": "geometry.twilightforest.tiny_bird" },
+      "animations": {
+        "fly": "animation.twilightforest.tiny_bird.fly",
+        "idle": "animation.twilightforest.tiny_bird.idle"
+      },
+      "scripts": {
+        "animate": [
+          { "fly": "query.is_flying" },
+          { "idle": "1.0" }
+        ]
+      },
+      "render_controllers": [ "controller.render.twilightforest.default" ],
+      "spawn_egg": { "base_color": "#42A5F5", "overlay_color": "#1976D2" }
+    }
+  }
+}

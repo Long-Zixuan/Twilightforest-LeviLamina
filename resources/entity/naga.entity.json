@@ -8,7 +8,8 @@
       "geometry": { "default": "geometry.twilightforest.naga" },
       "animations": {
         "idle": "animation.twilightforest.naga.idle",
-        "walk": "animation.twilightforest.naga.walk"
+        "walk": "animation.twilightforest.naga.walk",
+        "daze": "animation.twilightforest.naga.daze"
       },
       "scripts": {
         "animate": [
@@ -16,7 +17,7 @@
           { "walk": "query.modified_move_speed > 0.1" }
         ]
       },
-      "render_controllers": [ "controller.render.twilightforest" ],
+      "render_controllers": [ "controller.render.twilightforest.naga" ],
       "spawn_egg": { "base_color": "#2E7D32", "overlay_color": "#9CCC65" }
     }
   }

@@ -1,0 +1,23 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "twilightforest:dwarf_rabbit",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/dwarf_rabbit" },
+      "geometry": { "default": "geometry.twilightforest.dwarf_rabbit" },
+      "animations": {
+        "idle": "animation.twilightforest.dwarf_rabbit.idle",
+        "walk": "animation.twilightforest.dwarf_rabbit.walk"
+      },
+      "scripts": {
+        "animate": [
+          { "idle": "query.modified_move_speed <= 0.1" },
+          { "walk": "query.modified_move_speed > 0.1" }
+        ]
+      },
+      "render_controllers": [ "controller.render.twilightforest.default" ],
+      "spawn_egg": { "base_color": "#A1887F", "overlay_color": "#F5F5F5" }
+    }
+  }
+}

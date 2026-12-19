@@ -1,0 +1,27 @@
+{
+    "format_version": "1.12",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "twilightforest:ironwood_hoe"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "pattern": [
+            "XX",
+            " S",
+            " S"
+        ],
+        "key": {
+            "X": {
+                "item": "twilightforest:ironwood_ingot"
+            },
+            "S": {
+                "item": "minecraft:stick"
+            }
+        },
+        "result": {
+            "item": "twilightforest:ironwood_hoe"
+        }
+    }
+}

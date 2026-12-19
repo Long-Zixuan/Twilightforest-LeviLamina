@@ -1,0 +1,23 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "twilightforest:penguin",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/penguin" },
+      "geometry": { "default": "geometry.twilightforest.penguin" },
+      "animations": {
+        "idle": "animation.twilightforest.penguin.idle",
+        "walk": "animation.twilightforest.penguin.walk"
+      },
+      "scripts": {
+        "animate": [
+          { "idle": "query.modified_move_speed <= 0.1" },
+          { "walk": "query.modified_move_speed > 0.1" }
+        ]
+      },
+      "render_controllers": [ "controller.render.twilightforest.default" ],
+      "spawn_egg": { "base_color": "#1B1B1B", "overlay_color": "#FAFAFA" }
+    }
+  }
+}

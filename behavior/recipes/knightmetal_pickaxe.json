@@ -1,0 +1,27 @@
+{
+    "format_version": "1.12",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "twilightforest:knightmetal_pickaxe"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "pattern": [
+            "XXX",
+            " S ",
+            " S "
+        ],
+        "key": {
+            "X": {
+                "item": "twilightforest:knightmetal_ingot"
+            },
+            "S": {
+                "item": "minecraft:stick"
+            }
+        },
+        "result": {
+            "item": "twilightforest:knightmetal_pickaxe"
+        }
+    }
+}

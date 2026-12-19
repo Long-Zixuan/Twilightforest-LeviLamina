@@ -1,0 +1,23 @@
+{
+    "format_version": "1.12",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "twilightforest:fiery_helmet"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "pattern": [
+            "XXX",
+            "X X"
+        ],
+        "key": {
+            "X": {
+                "item": "twilightforest:fiery_ingot"
+            }
+        },
+        "result": {
+            "item": "twilightforest:fiery_helmet"
+        }
+    }
+}

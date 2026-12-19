@@ -1,0 +1,23 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "twilightforest:boar",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/boar" },
+      "geometry": { "default": "geometry.twilightforest.boar" },
+      "animations": {
+        "idle": "animation.twilightforest.boar.idle",
+        "walk": "animation.twilightforest.boar.walk"
+      },
+      "scripts": {
+        "animate": [
+          { "idle": "query.modified_move_speed <= 0.1" },
+          { "walk": "query.modified_move_speed > 0.1" }
+        ]
+      },
+      "render_controllers": [ "controller.render.twilightforest.default" ],
+      "spawn_egg": { "base_color": "#5D4037", "overlay_color": "#3E2723" }
+    }
+  }
+}

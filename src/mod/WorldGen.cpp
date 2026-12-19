@@ -34,11 +34,10 @@ namespace twilightforest::worldgen {
 
 namespace {
 
-constexpr int kBedrockY    = -64;
-constexpr int kSeaLevel    = -55; // 统一水平面：湖泊水面永远在这一层
-constexpr int kMaxSurface  = -41; // 山丘上限
+constexpr int kBedrockY    = -32; // 原版维度 min_y = -32
+constexpr int kSeaLevel    = 0;   // 原版 sea_level = 0
+constexpr int kMaxSurface  = 120; // 原版 final_plateau 顶部约 107，留余量
 constexpr int kDirtLayers  = 3;   // 草方块下面固定 3 层泥土
-constexpr int kLegacyFlatY = -61; // 旧版生成器的地表高度（用于识别并翻新老地形）
 constexpr int kMaxTreeAttempts = 3;
 
 // ---------------------------------------------------------------- 伪随机
@@ -113,6 +112,29 @@ struct Blocks {
     Block const* cornflower = nullptr;
     Block const* azureBluet = nullptr;
     Block const* oxeyeDaisy = nullptr;
+    Block const* podzol     = nullptr;
+    Block const* mycelium   = nullptr;
+    Block const* coarseDirt = nullptr;
+    Block const* deadrock   = nullptr;
+    Block const* gravel     = nullptr;
+    Block const* sand       = nullptr;
+    Block const* darkOakLog = nullptr;
+    Block const* darkOakLv  = nullptr;
+    Block const* tfDarkLog  = nullptr;
+    Block const* tfDarkLv   = nullptr;
+    Block const* timeLog    = nullptr;
+    Block const* timeLv     = nullptr;
+    Block const* transLog   = nullptr;
+    Block const* transLv    = nullptr;
+    Block const* mineLog    = nullptr;
+    Block const* mineLv     = nullptr;
+    Block const* sortLog    = nullptr;
+    Block const* sortLv     = nullptr;
+    Block const* mushroomStem = nullptr;
+    Block const* mushroomRed  = nullptr;
+    Block const* mushroomBrown = nullptr;
+    Block const* packedIce   = nullptr;
+    Block const* deadBush    = nullptr;
 };
 
 Blocks loadBlocks() {
@@ -144,6 +166,31 @@ Blocks loadBlocks() {
     b.cornflower = blockById("minecraft:cornflower");
     b.azureBluet = blockById("minecraft:azure_bluet");
     b.oxeyeDaisy = blockById("minecraft:oxeye_daisy");
+    b.podzol     = blockById("minecraft:podzol");
+    b.mycelium   = blockById("minecraft:mycelium");
+    b.coarseDirt = blockById("minecraft:coarse_dirt");
+    b.deadrock   = blockById("twilightforest:deadrock");
+    b.gravel     = blockById("minecraft:gravel");
+    b.sand       = blockById("minecraft:sand");
+    b.darkOakLog = blockById("minecraft:dark_oak_log");
+    b.darkOakLv  = blockById("minecraft:dark_oak_leaves");
+    b.tfDarkLog  = blockById("twilightforest:darkwood_log");
+    b.tfDarkLv   = blockById("twilightforest:darkwood_leaves");
+    b.timeLog    = blockById("twilightforest:time_log");
+    b.timeLv     = blockById("twilightforest:time_leaves");
+    b.transLog   = blockById("twilightforest:transformation_log");
+    b.transLv    = blockById("twilightforest:transformation_leaves");
+    b.mineLog    = blockById("twilightforest:mining_log");
+    b.mineLv     = blockById("twilightforest:mining_leaves");
+    b.sortLog    = blockById("twilightforest:sorting_log");
+    b.sortLv     = blockById("twilightforest:sorting_leaves");
+    b.mushroomStem  = blockById("minecraft:brown_mushroom_block");
+    b.mushroomRed   = blockById("minecraft:red_mushroom_block");
+    b.mushroomBrown = blockById("minecraft:brown_mushroom_block");
+    if (b.mushroomBrown == nullptr) { b.mushroomBrown = b.mushroomStem; }
+    b.packedIce = blockById("minecraft:packed_ice");
+    b.deadBush  = blockById("minecraft:deadbush");
+    if (b.deadBush == nullptr) { b.deadBush = blockById("minecraft:dead_bush"); }
     return b;
 }
 
@@ -172,186 +219,263 @@ void flattenArea(BlockSource& src, int cx, int cz, int radius, int groundY, int 
 void addCourtyardDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY);
 void addTowerDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY, int H);
 
-// ---------------------------------------------------------------- 高度场
-float heightNoise(int x, int z) {
-    float const h = noise2(static_cast<float>(x) / 110.0f + 13.0f, static_cast<float>(z) / 110.0f - 7.0f);
-    float const d = noise2(static_cast<float>(x) / 34.0f - 21.0f, static_cast<float>(z) / 34.0f + 5.0f);
-    return h * 0.78f + d * 0.22f;
+// ---------------------------------------------------------------- 原版噪声（2D Perlin + FBM，近似 vanilla surface/ridge 噪声）
+float perlin2(float x, float z, uint64_t seed) {
+    int const ix = static_cast<int>(std::floor(x));
+    int const iz = static_cast<int>(std::floor(z));
+    float const fx = x - static_cast<float>(ix);
+    float const fz = z - static_cast<float>(iz);
+    auto grad = [&](int gx, int gz, float dx, float dz) {
+        uint64_t const h = hash64(gx, gz, seed);
+        float const    g1 = (h & 1) ? 1.0f : -1.0f;
+        float const    g2 = (h & 2) ? 1.0f : -1.0f;
+        return g1 * dx + g2 * dz;
+    };
+    float const u = fx * fx * (3.0f - 2.0f * fx);
+    float const v = fz * fz * (3.0f - 2.0f * fz);
+    float const a = grad(ix, iz, fx, fz) + (grad(ix + 1, iz, fx - 1.0f, fz) - grad(ix, iz, fx, fz)) * u;
+    float const b = grad(ix, iz + 1, fx, fz - 1.0f) + (grad(ix + 1, iz + 1, fx - 1.0f, fz - 1.0f) - grad(ix, iz + 1, fx, fz - 1.0f)) * u;
+    return a + (b - a) * v;
 }
 
-// 统一水平面 + 10 层厚的地层：
-//   水面（有水的列）固定在 kSeaLevel
-//   陆地高度 = kSeaLevel + hill，hill 由噪声给（平原 0~12、雪原 0~14、沼泽 -3~+1）
-//   每一列从下往上：基岩 1 层、石头若干、泥土 3 层、草 1 层
-// ---------------------------------------------------------------- 河流
-// 河道宽度按"格"算：|noise-0.5| * 170 ≈ 到河心的格距。
-//   0 ~ 2.5 格   ：河床（水面下 2 格）
-//   2.5 ~ 3.5 格 ：浅滩（水面下 1 格）
-//   3.5 ~ 18 格  ：河岸缓坡，用 smoothstep 从海平面爬到自然地形高度
-// 这样水面宽度固定 ~7 格，河岸有 14 格左右的过渡，不会出现陡壁。
-constexpr float kRiverHalfWater = 2.5f;
-constexpr float kRiverHalfShore = 3.5f;
-constexpr float kRiverHalfBank  = 18.0f;
+float fbm2(float x, float z, uint64_t seed, int octaves) {
+    float sum = 0.0f;
+    float amp = 1.0f;
+    float freq = 1.0f;
+    float norm = 0.0f;
+    for (int i = 0; i < octaves; ++i) {
+        sum += perlin2(x * freq, z * freq, seed + static_cast<uint64_t>(i)) * amp;
+        norm += amp;
+        amp *= 0.5f;
+        freq *= 2.0f;
+    }
+    return sum / norm; // [-1, 1]
+}
 
-float riverDistance(int x, int z) {
-    float const n = noise2(static_cast<float>(x) / 170.0f + 41.0f, static_cast<float>(z) / 170.0f - 23.0f);
-    return std::fabs(n - 0.5f) * 170.0f;
+// 原版 forested_terrain 的 noise_factor（ridge + surface 组合）
+float terrainNoiseFactor(int x, int z) {
+    float const fx = static_cast<float>(x);
+    float const fz = static_cast<float>(z);
+    float const surface1 = fbm2(fx * 0.012f, fz * 0.012f, 0x9E3779B9u, 2);
+    float const ridge1    = fbm2(fx * 0.004f, fz * 0.004f, 0x1457A3C1u, 3);
+    float const ridge4    = fbm2(fx * 0.016f, fz * 0.016f, 0x2A2A2A2Au, 3);
+    float const s = std::min(1.0f, std::max(0.0f, 0.5f + 0.5f * surface1));
+    float const termA = (0.5f + 0.5f * ridge1) * (1.0f - s);
+    float const termB = (0.5f + 0.5f * ridge4) * s;
+    return std::max(0.0f, termA + termB);
+}
+
+// ---------------------------------------------------------------- 群系地形参数
+// depth：高于海平面的基础高度（格）；scale：地形起伏幅度（格）。
+// 数值取自原版 biome_grid.json 的 depth/scale。
+struct BiomeParams {
+    float depth;
+    float scale;
+};
+
+BiomeParams biomeParams(Biome b) {
+    switch (b) {
+    case Biome::FinalPlateau:        return {12.0f, 0.75f};
+    case Biome::Thornlands:          return { 5.5f, 1.75f};
+    case Biome::Highlands:           return { 3.0f, 2.25f};
+    case Biome::Glacier:             return {-0.05f, 1.75f};
+    case Biome::SnowyForest:         return { 0.0f, 2.45f};
+    case Biome::Forest:              return {-0.7f, 4.2f};
+    case Biome::FireflyForest:       return {-0.75f, 4.15f};
+    case Biome::EnchantedForest:     return {-0.5f, 4.0f};
+    case Biome::DenseForest:         return {-0.8f, 3.9f};
+    case Biome::DenseMushroomForest: return { 0.0f, 1.75f};
+    case Biome::MushroomForest:      return { 0.0f, 2.0f};
+    case Biome::OakSavannah:         return {-0.05f, 2.0f};
+    case Biome::SpookyForest:        return { 0.0f, 2.25f};
+    case Biome::Clearing:            return { 0.05f, 1.15f};
+    case Biome::DarkForest:          return { 0.1f, 1.25f};
+    case Biome::DarkForestCenter:    return { 0.1f, 1.125f};
+    case Biome::Swamp:               return {-0.6f, 1.7f};
+    case Biome::FireSwamp:           return { 0.2f, 1.25f};
+    case Biome::Lake:                return {-2.2f, 2.0f};
+    case Biome::Stream:              return {-0.1f, 0.001f};
+    }
+    return {0.0f, 2.0f};
+}
+
+// 森林类群系（地标建筑只落在这些群系里，和原版一致）
+bool isForestBiome(Biome b) {
+    switch (b) {
+    case Biome::Forest:
+    case Biome::FireflyForest:
+    case Biome::EnchantedForest:
+    case Biome::DenseForest:
+    case Biome::MushroomForest:
+    case Biome::DenseMushroomForest:
+    case Biome::OakSavannah:
+    case Biome::SpookyForest:
+    case Biome::Clearing:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// ---------------------------------------------------------------- 河流 / 地形混合
+// 原版 sampleTerrain：在 BLEND_RADIUS（8.75 quart）范围内，用高斯衰减混合各群系的 depth/scale。
+float blendTerrain(int blockX, int blockZ, bool wantScale) {
+    constexpr double kBlendRadius    = 8.75;
+    constexpr int    kBlendRadiusInt = 9;
+    constexpr int    kBlockOffset    = 2; // QuartPos.SIZE / 2
+
+    int const bx = blockX - kBlockOffset;
+    int const bz = blockZ - kBlockOffset;
+    int const xStart = (bx - kBlendRadiusInt) >> 2;
+    int const zStart = (bz - kBlendRadiusInt) >> 2;
+    int const xEnd   = (bx + kBlendRadiusInt) >> 2;
+    int const zEnd   = (bz + kBlendRadiusInt) >> 2;
+    double const xDelta = static_cast<double>(bx - (xStart << 2)) * 0.25;
+    double const zDelta = static_cast<double>(bz - (zStart << 2)) * 0.25;
+
+    double total  = 0.0;
+    double contrib = 0.0;
+    for (int cx = xStart; cx <= xEnd; ++cx) {
+        for (int cz = zStart; cz <= zEnd; ++cz) {
+            double const dX     = xDelta - static_cast<double>(cx - xStart);
+            double const dZ     = zDelta - static_cast<double>(cz - zStart);
+            double const distSq = dX * dX + dZ * dZ;
+            if (distSq >= kBlendRadius * kBlendRadius) {
+                continue;
+            }
+            BiomeParams const p   = biomeParams(biomeAt(cx << 2, cz << 2));
+            double const      val = wantScale ? static_cast<double>(p.scale) : static_cast<double>(p.depth);
+            double falloff = kBlendRadius * kBlendRadius;
+            falloff *= std::exp((distSq * 2.0 + val) * -0.4);
+            total += val * falloff;
+            contrib += falloff;
+        }
+    }
+    return static_cast<float>(total / contrib);
 }
 
 int surfaceYFor(int x, int z) {
     Biome const b = biomeAt(x, z);
-    float const t = heightNoise(x, z);
-    float const u = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
 
-    int hill = 0;
-    switch (b) {
-    case Biome::Plains:
-        hill = static_cast<int>(std::lround(u * 12.0f));
-        break;
-    case Biome::Snow:
-        hill = static_cast<int>(std::lround(u * 14.0f));
-        break;
-    case Biome::Swamp:
-        hill = static_cast<int>(std::lround((u - 0.55f) * 6.0f));
-        break;
+    // 河流：stream 群系挖低成河道
+    if (b == Biome::Stream) {
+        return kSeaLevel - 3;
     }
 
-    int natural = kSeaLevel + hill;
-    if (natural > kMaxSurface) {
-        natural = kMaxSurface;
-    }
+    float const depth = blendTerrain(x, z, false);
+    float const scale = blendTerrain(x, z, true);
+    float const nf    = terrainNoiseFactor(x, z);
 
-    float const d = riverDistance(x, z);
+    // 原版 forested_terrain 精确公式：surfaceY = -1.25 + 9*depth + 6*scale*noiseFactor
+    int surface = static_cast<int>(std::lround(-1.25f + 9.0f * depth + 6.0f * scale * nf));
 
-    int y = natural;
-    if (d <= kRiverHalfWater) {
-        y = kSeaLevel - 2;
-    } else if (d <= kRiverHalfShore) {
-        y = kSeaLevel - 1;
-    } else if (d < kRiverHalfBank) {
-        float s = (d - kRiverHalfShore) / (kRiverHalfBank - kRiverHalfShore);
-        s       = s * s * (3.0f - 2.0f * s); // smoothstep，河岸缓坡
-        y       = kSeaLevel + static_cast<int>(std::lround(s * static_cast<float>(natural - kSeaLevel)));
+    if (surface < kBedrockY + 4) {
+        surface = kBedrockY + 4;
     }
-
-    if (y < kSeaLevel - 3) {
-        y = kSeaLevel - 3;
+    if (surface > kMaxSurface) {
+        surface = kMaxSurface;
     }
-    return y;
+    return surface;
 }
-// ---------------------------------------------------------------- 树木
+// ---------------------------------------------------------------- 树木（照搬原版 TreeConfigurations 的树形）
+// 原版 BlobFoliagePlacer 的圆顶树冠
+void buildBlobCanopy(BlockSource& src, Block const* leaves, int x, int topY, int z, int radius, int height) {
+    for (int dy = 0; dy < height; ++dy) {
+        int const y = topY + dy;
+        int const r = (dy >= height - 1) ? radius - 1 : radius;
+        if (r <= 0) {
+            continue;
+        }
+        for (int dx = -r; dx <= r; ++dx) {
+            for (int dz = -r; dz <= r; ++dz) {
+                if (std::abs(dx) == r && std::abs(dz) == r && r > 1) {
+                    continue;
+                }
+                putIfAir(src, x + dx, y, z + dz, leaves);
+            }
+        }
+    }
+}
+
+// 原版 LeafSpheroidFoliagePlacer 的椭球树冠
+void buildSpheroidCanopy(BlockSource& src, Block const* leaves, int x, int topY, int z, float rx, float ry, float bias) {
+    int const irx = static_cast<int>(std::ceil(rx));
+    int const iry = static_cast<int>(std::ceil(ry));
+    for (int dy = -iry; dy <= iry; ++dy) {
+        for (int dx = -irx; dx <= irx; ++dx) {
+            for (int dz = -irx; dz <= irx; ++dz) {
+                float const nx = static_cast<float>(dx) / rx;
+                float const ny = static_cast<float>(dy) / ry;
+                float const nz = static_cast<float>(dz) / rx;
+                if (nx * nx + ny * ny + nz * nz > 1.0f) {
+                    continue;
+                }
+                putIfAir(src, x + dx, topY + static_cast<int>(std::lround(bias)) + dy, z + dz, leaves);
+            }
+        }
+    }
+}
+
+// 原版 BranchingTrunkPlacer 的分支树干（斜向延伸的树枝）
+void buildBranches(BlockSource& src, Block const* log, int x, int groundY, int z, int height, int count, Rng& rng) {
+    for (int i = 0; i < count; ++i) {
+        int const bx = (rng.chance(50) ? 1 : -1);
+        int const bz = (rng.chance(50) ? 1 : -1);
+        int const by = groundY + rng.range(2, height - 1);
+        int const len = rng.range(1, 4);
+        for (int j = 1; j <= len; ++j) {
+            put(src, x + bx * j, by + j, z + bz * j, log);
+        }
+    }
+}
+
+// 暮色橡木：StraightTrunkPlacer(4,2,0) + BlobFoliagePlacer(2,0,3)
 void buildTwilightOak(BlockSource& src, Blocks const& b, int x, int groundY, int z, Rng& rng) {
     if (b.tfLog == nullptr || b.tfLeaves == nullptr) {
         return;
     }
-
-    int const height = rng.range(5, 8);
+    int const height = 4 + rng.range(0, 2);
     for (int i = 1; i <= height; ++i) {
         put(src, x, groundY + i, z, b.tfLog);
     }
-
-    int const topY = groundY + height;
-    for (int dy = -1; dy <= 1; ++dy) {
-        int const radius = (dy == 1) ? 1 : 2;
-        for (int dx = -radius; dx <= radius; ++dx) {
-            for (int dz = -radius; dz <= radius; ++dz) {
-                if (std::abs(dx) == radius && std::abs(dz) == radius && radius > 1) {
-                    continue;
-                }
-                putIfAir(src, x + dx, topY + dy, z + dz, b.tfLeaves);
-            }
-        }
-    }
-
-    int const branches = rng.range(0, 2);
-    for (int i = 0; i < branches; ++i) {
-        int const bx = (rng.chance(50) ? 1 : -1);
-        int const bz = (rng.chance(50) ? 1 : -1);
-        int const by = groundY + rng.range(2, height - 1);
-
-        put(src, x + bx, by, z, b.tfLog);
-        putIfAir(src, x + bx, by + 1, z + bz, b.tfLeaves);
-        putIfAir(src, x + bx * 2, by + 1, z, b.tfLeaves);
-    }
+    buildBlobCanopy(src, b.tfLeaves, x, groundY + height - 1, z, 2, 3);
 }
 
+// 苍穹木：BranchingTrunkPlacer(20,5,5,12) + LeafSpheroid(4.12, 1.5, -0.2)
 void buildCanopyTree(BlockSource& src, Blocks const& b, int x, int groundY, int z, Rng& rng) {
     if (b.canLog == nullptr || b.canLeaves == nullptr) {
         return;
     }
-
-    int const height = rng.range(9, 13);
+    int const height = 20 + rng.range(0, 5) + rng.range(0, 5);
     for (int i = 1; i <= height; ++i) {
         put(src, x, groundY + i, z, b.canLog);
-        put(src, x + 1, groundY + i, z, b.canLog);
-        put(src, x, groundY + i, z + 1, b.canLog);
-        put(src, x + 1, groundY + i, z + 1, b.canLog);
     }
-
-    for (int i = 0; i < 4; ++i) {
-        int const dx = (i & 1) ? 1 : -1;
-        int const dz = (i & 2) ? 1 : -1;
-        put(src, x + (dx > 0 ? 1 : 0) + dx, groundY + 1, z + (dz > 0 ? 1 : 0) + dz, b.canLog);
-    }
-
-    int const topY   = groundY + height;
-    int const radius = rng.range(3, 4);
-
-    for (int dy = -1; dy <= 1; ++dy) {
-        int const r = (dy == 1) ? radius - 2 : radius;
-        if (r <= 0) {
-            continue;
-        }
-        for (int dx = -r; dx <= r + 1; ++dx) {
-            for (int dz = -r; dz <= r + 1; ++dz) {
-                int const ax = dx < 0 ? -dx : (dx > 1 ? dx - 1 : 0);
-                int const az = dz < 0 ? -dz : (dz > 1 ? dz - 1 : 0);
-                if (ax * ax + az * az > r * r + 1) {
-                    continue;
-                }
-                putIfAir(src, x + dx, topY + dy, z + dz, b.canLeaves);
-            }
-        }
-    }
+    buildBranches(src, b.canLog, x, groundY, z, height, 3, rng);
+    buildSpheroidCanopy(src, b.canLeaves, x, groundY + height, z, 4.12f, 1.5f, -0.2f);
 }
 
+// 普通橡木（近似原版橡木 BlobFoliagePlacer）
 void buildOak(BlockSource& src, Blocks const& b, int x, int groundY, int z, Rng& rng) {
     if (b.oakLog == nullptr || b.oakLeaves == nullptr) {
         return;
     }
-
-    int const height = rng.range(4, 6);
+    int const height = 4 + rng.range(0, 2);
     for (int i = 1; i <= height; ++i) {
         put(src, x, groundY + i, z, b.oakLog);
     }
-
-    int const topY = groundY + height;
-    for (int dy = -2; dy <= 1; ++dy) {
-        int const r = (dy >= 0) ? 1 : 2;
-        for (int dx = -r; dx <= r; ++dx) {
-            for (int dz = -r; dz <= r; ++dz) {
-                if (std::abs(dx) == r && std::abs(dz) == r && r == 2) {
-                    continue;
-                }
-                putIfAir(src, x + dx, topY + dy, z + dz, b.oakLeaves);
-            }
-        }
-    }
+    buildBlobCanopy(src, b.oakLeaves, x, groundY + height - 1, z, 2, 3);
 }
 
 void buildSpruce(BlockSource& src, Blocks const& b, int x, int groundY, int z, Rng& rng) {
     if (b.spruceLog == nullptr || b.spruceLv == nullptr) {
         return;
     }
-
     int const height = rng.range(7, 11);
     for (int i = 1; i <= height; ++i) {
         put(src, x, groundY + i, z, b.spruceLog);
     }
-
     int const topY   = groundY + height;
     int const layers = height - 2;
-
     for (int i = 0; i <= layers; ++i) {
         int const y = topY - i;
         int const r = (i * 3) / layers;
@@ -368,6 +492,58 @@ void buildSpruce(BlockSource& src, Blocks const& b, int x, int groundY, int z, R
         }
     }
     putIfAir(src, x, topY + 1, z, b.spruceLv);
+}
+
+// 黑森林木：BranchingTrunkPlacer(9,1,1,6) + LeafSpheroid(4.5, 2.25, 0.45)
+void buildDarkOak(BlockSource& src, Blocks const& b, int x, int groundY, int z, Rng& rng) {
+    Block const* log = (b.tfDarkLog != nullptr) ? b.tfDarkLog : b.darkOakLog;
+    Block const* lv  = (b.tfDarkLv != nullptr) ? b.tfDarkLv : b.darkOakLv;
+    if (log == nullptr || lv == nullptr) {
+        return;
+    }
+    int const height = 9 + rng.range(0, 1) + rng.range(0, 1);
+    for (int i = 1; i <= height; ++i) {
+        put(src, x, groundY + i, z, log);
+    }
+    buildBranches(src, log, x, groundY, z, height, 4, rng);
+    buildSpheroidCanopy(src, lv, x, groundY + height, z, 4.5f, 2.25f, 0.45f);
+}
+
+void buildMushroom(BlockSource& src, Blocks const& b, int x, int groundY, int z, Rng& rng) {
+    if (b.mushroomStem == nullptr) {
+        return;
+    }
+    Block const* cap = rng.chance(50) ? b.mushroomRed : b.mushroomBrown;
+    if (cap == nullptr) {
+        cap = b.mushroomStem;
+    }
+    int const height = rng.range(4, 7);
+    for (int i = 1; i <= height; ++i) {
+        put(src, x, groundY + i, z, b.mushroomStem);
+    }
+    int const topY = groundY + height;
+    for (int dx = -2; dx <= 2; ++dx) {
+        for (int dz = -2; dz <= 2; ++dz) {
+            putIfAir(src, x + dx, topY, z + dz, cap);
+        }
+    }
+    for (int dx = -1; dx <= 1; ++dx) {
+        for (int dz = -1; dz <= 1; ++dz) {
+            putIfAir(src, x + dx, topY - 1, z + dz, cap);
+        }
+    }
+}
+
+// 魔法木：StraightTrunkPlacer(3,0,0) + LeafSpheroid(1.5, 2.25, 0.5)（sorting 树形）
+void buildMagicTree(BlockSource& src, Block const* log, Block const* leaves, int x, int groundY, int z, Rng& rng) {
+    if (log == nullptr || leaves == nullptr) {
+        return;
+    }
+    int const height = 3;
+    for (int i = 1; i <= height; ++i) {
+        put(src, x, groundY + i, z, log);
+    }
+    buildSpheroidCanopy(src, leaves, x, groundY + height, z, 1.5f, 2.25f, 0.5f);
 }
 
 // ---------------------------------------------------------------- 地表装饰
@@ -387,7 +563,7 @@ Block const* randomFlower(Blocks const& b, Rng& rng) {
 }
 
 // ---------------------------------------------------------------- 单列地形
-// 从下往上：基岩 1 层 → 石头若干 → 泥土 3 层 → 草 1 层；
+// 从下往上：基岩 1 层 → 石头若干 → 泥土 3 层 → 表层 1 层；
 // 地表低于水面（kSeaLevel）的列灌水到统一水面。
 void generateColumn(BlockSource& src, Blocks const& b, int x, int z, Biome biome) {
     int const h         = surfaceYFor(x, z);
@@ -402,12 +578,13 @@ void generateColumn(BlockSource& src, Blocks const& b, int x, int z, Biome biome
         put(src, x, y, z, b.dirt);
     }
 
+    bool const icy = (biome == Biome::Glacier) || (biome == Biome::SnowyForest);
+
     if (h < kSeaLevel) {
         put(src, x, h, z, b.dirt); // 水下用泥土当河床
-        bool const freeze = (biome == Biome::Snow) && (b.ice != nullptr);
         for (int y = h + 1; y <= kSeaLevel; ++y) {
-            if (freeze && y == kSeaLevel) {
-                put(src, x, y, z, b.ice); // 雪原的水面结冰
+            if (icy && y == kSeaLevel) {
+                put(src, x, y, z, b.ice); // 雪原/冰川的水面结冰
             } else {
                 put(src, x, y, z, b.water);
             }
@@ -415,14 +592,43 @@ void generateColumn(BlockSource& src, Blocks const& b, int x, int z, Biome biome
         return;
     }
 
-    put(src, x, h, z, b.grass);
-    if (biome == Biome::Snow) {
+    // 表层方块：对齐原版 surface_rule（原版蘑菇森林是草方块，不是菌丝）
+    Block const* surface = b.grass;
+    switch (biome) {
+    case Biome::Highlands:
+        surface = (valueAt(x, z) > 0.77f && b.coarseDirt != nullptr) ? b.coarseDirt : b.dirt;
+        break;
+    case Biome::Thornlands:
+    case Biome::FinalPlateau:
+        surface = (b.deadrock != nullptr) ? b.deadrock : b.stone;
+        break;
+    case Biome::Glacier:
+        surface = (b.gravel != nullptr) ? b.gravel : b.stone;
+        break;
+    case Biome::Lake:
+    case Biome::Stream:
+        surface = (b.sand != nullptr) ? b.sand : b.dirt;
+        break;
+    case Biome::Swamp:
+    case Biome::FireSwamp:
+    case Biome::SnowyForest:
+        surface = b.dirt;
+        break;
+    default:
+        surface = b.grass;
+        break;
+    }
+    put(src, x, h, z, surface);
+
+    if (icy) {
         put(src, x, h + 1, z, b.snow);
+    } else if ((biome == Biome::Thornlands || biome == Biome::SpookyForest) && valueAt(x, z) > 0.8f && b.deadBush != nullptr) {
+        put(src, x, h + 1, z, b.deadBush);
     }
 }
 
 void decorateGround(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, Biome biome, Rng& rng) {
-    if (biome == Biome::Snow) {
+    if (biome == Biome::Glacier || biome == Biome::SnowyForest || biome == Biome::FinalPlateau) {
         return;
     }
 
@@ -434,14 +640,17 @@ void decorateGround(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, B
         int const z = baseZ + rng.range(0, 15);
         int const h = surfaceYFor(x, z);
 
-        if (src.getBlock(BlockPos{x, h, z}).getTypeName() != "minecraft:grass_block") {
+        auto const& surfName = src.getBlock(BlockPos{x, h, z}).getTypeName();
+        bool const  growable = surfName == "minecraft:grass_block" || surfName == "minecraft:podzol"
+                            || surfName == "minecraft:mycelium";
+        if (!growable) {
             continue;
         }
         if (!src.getBlock(BlockPos{x, h + 1, z}).isAir()) {
             continue;
         }
 
-        if (biome == Biome::Swamp) {
+        if (biome == Biome::Swamp || biome == Biome::FireSwamp) {
             if (rng.chance(35) && b.sugarCane != nullptr) {
                 bool waterNear = false;
                 for (int d = 0; d < 4; ++d) {
@@ -457,6 +666,16 @@ void decorateGround(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, B
                     put(src, x, h + 2, z, b.sugarCane);
                 }
             }
+            continue;
+        }
+
+        if (biome == Biome::MushroomForest || biome == Biome::DenseMushroomForest) {
+            put(src, x, h + 1, z, rng.chance(50) ? blockById("minecraft:red_mushroom") : blockById("minecraft:brown_mushroom"));
+            continue;
+        }
+
+        if (biome == Biome::DarkForest || biome == Biome::DarkForestCenter || biome == Biome::SpookyForest) {
+            put(src, x, h + 1, z, rng.chance(50) ? blockById("minecraft:red_mushroom") : b.grassTuft);
             continue;
         }
 
@@ -490,8 +709,32 @@ void decorateTrees(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, Bi
     int const baseX = chunkX * 16;
     int const baseZ = chunkZ * 16;
 
+    // 每群系的种树概率
+    int chance = 45;
+    switch (biome) {
+    case Biome::DenseForest:            chance = 90; break;
+    case Biome::Forest:
+    case Biome::FireflyForest:
+    case Biome::EnchantedForest:        chance = 70; break;
+    case Biome::DarkForest:
+    case Biome::DarkForestCenter:       chance = 60; break;
+    case Biome::MushroomForest:
+    case Biome::DenseMushroomForest:    chance = 40; break;
+    case Biome::OakSavannah:            chance = 25; break;
+    case Biome::SpookyForest:           chance = 50; break;
+    case Biome::SnowyForest:
+    case Biome::Glacier:                chance = 85; break;
+    case Biome::Highlands:              chance = 55; break;
+    case Biome::Swamp:
+    case Biome::FireSwamp:              chance = 40; break;
+    case Biome::Clearing:               chance = 5;  break;
+    case Biome::FinalPlateau:
+    case Biome::Thornlands:             chance = 0;  break;
+    default:                            chance = 45; break;
+    }
+
     for (int attempt = 0; attempt < kMaxTreeAttempts; ++attempt) {
-        if (!rng.chance(biome == Biome::Plains ? 70 : (biome == Biome::Snow ? 85 : 45))) {
+        if (!rng.chance(chance)) {
             continue;
         }
 
@@ -499,7 +742,9 @@ void decorateTrees(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, Bi
         int const z = baseZ + rng.range(2, 13);
         int const h = surfaceYFor(x, z);
 
-        if (src.getBlock(BlockPos{x, h, z}).getTypeName() != "minecraft:grass_block") {
+        auto const& surfName = src.getBlock(BlockPos{x, h, z}).getTypeName();
+        if (surfName != "minecraft:grass_block" && surfName != "minecraft:podzol" && surfName != "minecraft:mycelium"
+            && surfName != "minecraft:coarse_dirt") {
             continue;
         }
 
@@ -513,18 +758,45 @@ void decorateTrees(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, Bi
         }
 
         switch (biome) {
-        case Biome::Plains:
+        case Biome::EnchantedForest:
+            buildMagicTree(src, b.timeLog, b.timeLv, x, h, z, rng);
+            break;
+        case Biome::FireflyForest:
+            buildMagicTree(src, b.sortLog, b.sortLv, x, h, z, rng);
+            break;
+        case Biome::Forest:
+        case Biome::DenseForest:
             if (rng.chance(60)) {
                 buildTwilightOak(src, b, x, h, z, rng);
             } else {
                 buildCanopyTree(src, b, x, h, z, rng);
             }
             break;
+        case Biome::DarkForest:
+        case Biome::DarkForestCenter:
+            buildDarkOak(src, b, x, h, z, rng);
+            break;
+        case Biome::MushroomForest:
+        case Biome::DenseMushroomForest:
+            buildMushroom(src, b, x, h, z, rng);
+            break;
+        case Biome::SnowyForest:
+        case Biome::Glacier:
+        case Biome::Highlands:
+            buildSpruce(src, b, x, h, z, rng);
+            break;
+        case Biome::OakSavannah:
+        case Biome::SpookyForest:
         case Biome::Swamp:
+        case Biome::FireSwamp:
             buildOak(src, b, x, h, z, rng);
             break;
-        case Biome::Snow:
-            buildSpruce(src, b, x, h, z, rng);
+        default:
+            if (rng.chance(50)) {
+                buildTwilightOak(src, b, x, h, z, rng);
+            } else {
+                buildOak(src, b, x, h, z, rng);
+            }
             break;
         }
     }
@@ -550,6 +822,26 @@ struct PendingBossSpawn {
 };
 
 std::vector<PendingBossSpawn> gPendingBossSpawns;
+
+struct PendingPassiveSpawn {
+    DimensionType dimensionType{};
+    int           x = 0;
+    int           y = 0;
+    int           z = 0;
+    std::string   id;
+};
+
+std::vector<PendingPassiveSpawn> gPendingPassiveSpawns;
+
+void queuePassiveSpawn(Dimension& dim, int x, int y, int z, std::string_view id) {
+    PendingPassiveSpawn request{};
+    request.dimensionType = dim.getDimensionId();
+    request.x            = x;
+    request.y            = y;
+    request.z            = z;
+    request.id           = std::string{id};
+    gPendingPassiveSpawns.push_back(request);
+}
 
 void spawnBoss(Dimension& dim, BlockSource& src, int x, int y, int z, std::string_view id) {
     // During chunk generation entities added to the level are dropped, so queue
@@ -796,10 +1088,10 @@ void maybeBuildStructure(Dimension& dim, BlockSource& src, Blocks const& b, int 
     int const z = chunkZ * 16 + 8;
 
     // 中心或周围一圈任意一处是森林就算数（避免正好压在群系边界上）
-    bool forest = biomeAt(x, z) == Biome::Plains;
+    bool forest = isForestBiome(biomeAt(x, z));
     for (int dx = -16; dx <= 16 && !forest; dx += 16) {
         for (int dz = -16; dz <= 16 && !forest; dz += 16) {
-            forest = biomeAt(x + dx, z + dz) == Biome::Plains;
+            forest = isForestBiome(biomeAt(x + dx, z + dz));
         }
     }
     if (!forest) {
@@ -827,30 +1119,17 @@ void maybeBuildStructure(Dimension& dim, BlockSource& src, Blocks const& b, int 
     }
 }
 
+// ---------------------------------------------------------------- 其余 BOSS 建筑（待实现）
+// 以下 BOSS 的专属结构暂未移植，原版对应位置留待后续实现：
+//   - minoshroom（米诺菇）    ：Labyrinth（米诺菇迷宫）     —— 待实现
+//   - snow_queen（冰雪女王）  ：Aurora Palace（极光宫殿）   —— 待实现
+//   - ur_ghast（乌恶魂）      ：Dark Tower（高塔）          —— 待实现
+//   - hydra（九头蛇）         ：Hydra Lair（九头蛇巢穴）    —— 待实现
+
 } // namespace
 
 // ---------------------------------------------------------------- 公开接口
-Biome biomeAt(int blockX, int blockZ) {
-    // 单频大格 + 一点细节：格宽 ~230 格，保证每个群系都是成片的大区域
-    float const base   = noise2(static_cast<float>(blockX) / 230.0f + 7.0f, static_cast<float>(blockZ) / 230.0f - 3.0f);
-    float const detail = noise2(static_cast<float>(blockX) / 57.0f - 19.0f, static_cast<float>(blockZ) / 57.0f + 11.0f);
-    float const n      = base * 0.88f + detail * 0.12f;
-
-    if (n < 0.30f) {
-        return Biome::Swamp;
-    }
-    if (n > 0.66f) {
-        return Biome::Snow;
-    }
-    return Biome::Plains;
-}
-
 int surfaceY(int blockX, int blockZ) { return surfaceYFor(blockX, blockZ); }
-
-bool hasTerrain(Dimension& dim, int chunkX, int chunkZ) {
-    auto& src = dim.getBlockSourceFromMainChunkSource();
-    return !src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir();
-}
 
 void ensureChunk(Dimension& dim, int chunkX, int chunkZ) {
     auto&          done = generatedChunks();
@@ -865,19 +1144,14 @@ void ensureChunk(Dimension& dim, int chunkX, int chunkZ) {
         return;
     }
 
-    // 只要已经有基岩就认为这块地生成过：绝不清空、绝不覆盖，
-    // 保证玩家在暮色次元里的建筑不会被“地形升级”拆掉。
-    bool const already = !src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir();
-
     Blocks const b = loadBlocks();
 
-    if (!already) {
-        for (int lx = 0; lx < 16; ++lx) {
-            for (int lz = 0; lz < 16; ++lz) {
-                int const x = chunkX * 16 + lx;
-                int const z = chunkZ * 16 + lz;
-                generateColumn(src, b, x, z, biomeAt(x, z));
-            }
+    // 总是重新铺设地形（不考虑旧存档兼容）
+    for (int lx = 0; lx < 16; ++lx) {
+        for (int lz = 0; lz < 16; ++lz) {
+            int const x = chunkX * 16 + lx;
+            int const z = chunkZ * 16 + lz;
+            generateColumn(src, b, x, z, biomeAt(x, z));
         }
     }
 
@@ -890,6 +1164,29 @@ void ensureChunk(Dimension& dim, int chunkX, int chunkZ) {
 
     // landmark structures (naga courtyard / lich tower), forest biome only
     maybeBuildStructure(dim, src, b, chunkX, chunkZ);
+
+    // 森林群系里偶发生成被动生物（鹿/野猪/松鼠/渡鸦/小鸟），由 level tick 实际落位
+    if (isForestBiome(centerBiome) && decorRng.chance(20)) {
+        int const px = chunkX * 16 + decorRng.range(0, 15);
+        int const pz = chunkZ * 16 + decorRng.range(0, 15);
+
+        char const* mob;
+        switch (decorRng.range(0, 10)) {
+        case 0:
+        case 1:
+        case 2: mob = "twilightforest:deer"; break;
+        case 3:
+        case 4:
+        case 5: mob = "twilightforest:boar"; break;
+        case 6: mob = "twilightforest:squirrel"; break;
+        case 7: mob = "twilightforest:raven"; break;
+        case 8: mob = "twilightforest:bighorn"; break;
+        case 9: mob = "twilightforest:dwarf_rabbit"; break;
+        default: mob = "twilightforest:tiny_bird"; break;
+        }
+
+        queuePassiveSpawn(dim, px, surfaceYFor(px, pz) + 1, pz, mob);
+    }
 
     if (!src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir()) {
         done.insert(key);
@@ -994,6 +1291,63 @@ void flushPendingBossSpawns(Level& level) {
         spawnBossNow(level, *dimension, where, request.lich);
     }
 }
+
+bool spawnPassiveNow(Level& level, Dimension& dimension, Vec3 const& pos, std::string_view id) {
+    BlockSource& src = dimension.getBlockSourceFromMainChunkSource();
+    ActorDefinitionIdentifier const ident{std::string{id}};
+    auto entity = level.getActorFactory().createSpawnedActor(ident, nullptr, pos, Vec2{0.0f, 0.0f});
+    if (!entity) {
+        return false;
+    }
+    return level.addEntity(src, std::move(entity)) != nullptr;
+}
+
+void flushPendingPassiveSpawns(Level& level) {
+    if (gPendingPassiveSpawns.empty()) {
+        return;
+    }
+
+    std::vector<PendingPassiveSpawn> pending;
+    pending.swap(gPendingPassiveSpawns);
+
+    for (auto request : pending) {
+        auto dimension = level.getOrCreateDimension(request.dimensionType).lock();
+        if (!dimension) {
+            continue;
+        }
+
+        // 有玩家靠近才生成，避免在未加载区块生成实体
+        bool near = false;
+        for (Actor* actor : level.getRuntimeActorList()) {
+            if (actor == nullptr || !actor->isPlayer()) {
+                continue;
+            }
+            if (actor->getDimension().getDimensionId() != request.dimensionType) {
+                continue;
+            }
+            Vec3 const& p  = actor->getPosition();
+            float       dx = p.x - static_cast<float>(request.x);
+            float       dz = p.z - static_cast<float>(request.z);
+            if (dx * dx + dz * dz < 64.0f * 64.0f) {
+                near = true;
+                break;
+            }
+        }
+
+        if (!near) {
+            gPendingPassiveSpawns.push_back(request);
+            continue;
+        }
+
+        Vec3 const where{
+            static_cast<float>(request.x) + 0.5f,
+            static_cast<float>(request.y),
+            static_cast<float>(request.z) + 0.5f
+        };
+        spawnPassiveNow(level, *dimension, where, request.id);
+    }
+}
+
 std::optional<BlockPos> findNearestStructure(int fromX, int fromZ, bool tower) {
     constexpr int cellSize = kCellChunks * 16;
 
@@ -1018,10 +1372,10 @@ std::optional<BlockPos> findNearestStructure(int fromX, int fromZ, bool tower) {
                 int const x = cellX * 256 + 136;
                 int const z = cellZ * 256 + 136;
 
-                bool forest = biomeAt(x, z) == Biome::Plains;
+                bool forest = isForestBiome(biomeAt(x, z));
                 for (int ox = -16; ox <= 16 && !forest; ox += 16) {
                     for (int oz = -16; oz <= 16 && !forest; oz += 16) {
-                        forest = biomeAt(x + ox, z + oz) == Biome::Plains;
+                        forest = isForestBiome(biomeAt(x + ox, z + oz));
                     }
                 }
                 if (!forest) {

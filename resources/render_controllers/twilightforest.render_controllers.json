@@ -1,7 +1,20 @@
 {
   "format_version": "1.10.0",
   "render_controllers": {
-    "controller.render.twilightforest": {
+    "controller.render.twilightforest.lich": {
+      "geometry": "Geometry.default",
+      "materials": [
+        { "*": "Material.default" },
+        { "*": "Material.emissive" }
+      ],
+      "textures": [ "Texture.default", "Texture.emissive" ]
+    },
+    "controller.render.twilightforest.naga": {
+      "geometry": "Geometry.default",
+      "materials": [ { "*": "Material.default" } ],
+      "textures": [ "Texture.default" ]
+    },
+    "controller.render.twilightforest.default": {
       "geometry": "Geometry.default",
       "materials": [ { "*": "Material.default" } ],
       "textures": [ "Texture.default" ]

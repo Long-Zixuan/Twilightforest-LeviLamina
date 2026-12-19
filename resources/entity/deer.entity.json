@@ -1,0 +1,23 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "twilightforest:deer",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/deer" },
+      "geometry": { "default": "geometry.twilightforest.deer" },
+      "animations": {
+        "idle": "animation.twilightforest.deer.idle",
+        "walk": "animation.twilightforest.deer.walk"
+      },
+      "scripts": {
+        "animate": [
+          { "idle": "query.modified_move_speed <= 0.1" },
+          { "walk": "query.modified_move_speed > 0.1" }
+        ]
+      },
+      "render_controllers": [ "controller.render.twilightforest.default" ],
+      "spawn_egg": { "base_color": "#8D6E63", "overlay_color": "#5D4037" }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "twilightforest:squirrel",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/squirrel" },
+      "geometry": { "default": "geometry.twilightforest.squirrel" },
+      "animations": {
+        "idle": "animation.twilightforest.squirrel.idle",
+        "walk": "animation.twilightforest.squirrel.walk"
+      },
+      "scripts": {
+        "animate": [
+          { "idle": "query.modified_move_speed <= 0.1" },
+          { "walk": "query.modified_move_speed > 0.1" }
+        ]
+      },
+      "render_controllers": [ "controller.render.twilightforest.default" ],
+      "spawn_egg": { "base_color": "#A1887F", "overlay_color": "#6D4C41" }
+    }
+  }
+}

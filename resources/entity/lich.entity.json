@@ -3,20 +3,28 @@
   "minecraft:client_entity": {
     "description": {
       "identifier": "twilightforest:lich",
-      "materials": { "default": "entity_alphatest" },
-      "textures": { "default": "textures/entity/lich" },
+      "materials": {
+        "default": "entity_alphatest",
+        "emissive": "entity_emissive_alpha"
+      },
+      "textures": {
+        "default": "textures/entity/lich",
+        "emissive": "textures/entity/lich_eyes"
+      },
       "geometry": { "default": "geometry.twilightforest.lich" },
       "animations": {
         "idle": "animation.twilightforest.lich.idle",
-        "walk": "animation.twilightforest.lich.walk"
+        "walk": "animation.twilightforest.lich.walk",
+        "attack": "animation.twilightforest.lich.attack"
       },
       "scripts": {
         "animate": [
           { "idle": "query.modified_move_speed <= 0.1" },
-          { "walk": "query.modified_move_speed > 0.1" }
+          { "walk": "query.modified_move_speed > 0.1" },
+          { "attack": "query.has_target" }
         ]
       },
-      "render_controllers": [ "controller.render.twilightforest" ],
+      "render_controllers": [ "controller.render.twilightforest.lich" ],
       "spawn_egg": { "base_color": "#3B2A4A", "overlay_color": "#B39DDB" }
     }
   }

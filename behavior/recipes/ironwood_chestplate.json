@@ -1,0 +1,24 @@
+{
+    "format_version": "1.12",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "twilightforest:ironwood_chestplate"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "pattern": [
+            "X X",
+            "XXX",
+            "XXX"
+        ],
+        "key": {
+            "X": {
+                "item": "twilightforest:ironwood_ingot"
+            }
+        },
+        "result": {
+            "item": "twilightforest:ironwood_chestplate"
+        }
+    }
+}

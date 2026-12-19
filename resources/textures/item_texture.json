@@ -1,0 +1,180 @@
+{
+    "resource_pack_name": "twilight_forest",
+    "texture_name": "atlas.items",
+    "texture_data": {
+        "ironwood_ingot": {
+            "textures": "textures/items/ironwood_ingot"
+        },
+        "steeleaf_ingot": {
+            "textures": "textures/items/steeleaf_ingot"
+        },
+        "knightmetal_ingot": {
+            "textures": "textures/items/knightmetal_ingot"
+        },
+        "knightmetal_ring": {
+            "textures": "textures/items/knightmetal_ring"
+        },
+        "fiery_blood": {
+            "textures": "textures/items/fiery_blood"
+        },
+        "fiery_tears": {
+            "textures": "textures/items/fiery_tears"
+        },
+        "naga_scale": {
+            "textures": "textures/items/naga_scale"
+        },
+        "arctic_fur": {
+            "textures": "textures/items/arctic_fur"
+        },
+        "torchberries": {
+            "textures": "textures/items/torchberries"
+        },
+        "transformation_powder": {
+            "textures": "textures/items/transformation_powder"
+        },
+        "magic_map": {
+            "textures": "textures/items/magic_map"
+        },
+        "ore_magnet": {
+            "textures": "textures/items/ore_magnet"
+        },
+        "fiery_ingot": {
+            "textures": "textures/items/fiery_ingot"
+        },
+        "naga_chestplate": {
+            "textures": "textures/items/naga_chestplate"
+        },
+        "naga_leggings": {
+            "textures": "textures/items/naga_leggings"
+        },
+        "ironwood_sword": {
+            "textures": "textures/items/ironwood_sword"
+        },
+        "steeleaf_sword": {
+            "textures": "textures/items/steeleaf_sword"
+        },
+        "knightmetal_sword": {
+            "textures": "textures/items/knightmetal_sword"
+        },
+        "fiery_sword": {
+            "textures": "textures/items/fiery_sword"
+        },
+        "ironwood_pickaxe": {
+            "textures": "textures/items/ironwood_pickaxe"
+        },
+        "ironwood_axe": {
+            "textures": "textures/items/ironwood_axe"
+        },
+        "ironwood_shovel": {
+            "textures": "textures/items/ironwood_shovel"
+        },
+        "ironwood_hoe": {
+            "textures": "textures/items/ironwood_hoe"
+        },
+        "steeleaf_pickaxe": {
+            "textures": "textures/items/steeleaf_pickaxe"
+        },
+        "steeleaf_axe": {
+            "textures": "textures/items/steeleaf_axe"
+        },
+        "steeleaf_shovel": {
+            "textures": "textures/items/steeleaf_shovel"
+        },
+        "steeleaf_hoe": {
+            "textures": "textures/items/steeleaf_hoe"
+        },
+        "knightmetal_pickaxe": {
+            "textures": "textures/items/knightmetal_pickaxe"
+        },
+        "knightmetal_axe": {
+            "textures": "textures/items/knightmetal_axe"
+        },
+        "fiery_pickaxe": {
+            "textures": "textures/items/fiery_pickaxe"
+        },
+        "ironwood_helmet": {
+            "textures": "textures/items/ironwood_helmet"
+        },
+        "ironwood_chestplate": {
+            "textures": "textures/items/ironwood_chestplate"
+        },
+        "ironwood_leggings": {
+            "textures": "textures/items/ironwood_leggings"
+        },
+        "ironwood_boots": {
+            "textures": "textures/items/ironwood_boots"
+        },
+        "steeleaf_helmet": {
+            "textures": "textures/items/steeleaf_helmet"
+        },
+        "steeleaf_chestplate": {
+            "textures": "textures/items/steeleaf_chestplate"
+        },
+        "steeleaf_leggings": {
+            "textures": "textures/items/steeleaf_leggings"
+        },
+        "steeleaf_boots": {
+            "textures": "textures/items/steeleaf_boots"
+        },
+        "knightmetal_helmet": {
+            "textures": "textures/items/knightmetal_helmet"
+        },
+        "knightmetal_chestplate": {
+            "textures": "textures/items/knightmetal_chestplate"
+        },
+        "knightmetal_leggings": {
+            "textures": "textures/items/knightmetal_leggings"
+        },
+        "knightmetal_boots": {
+            "textures": "textures/items/knightmetal_boots"
+        },
+        "fiery_helmet": {
+            "textures": "textures/items/fiery_helmet"
+        },
+        "fiery_chestplate": {
+            "textures": "textures/items/fiery_chestplate"
+        },
+        "fiery_leggings": {
+            "textures": "textures/items/fiery_leggings"
+        },
+        "fiery_boots": {
+            "textures": "textures/items/fiery_boots"
+        },
+        "arctic_helmet": {
+            "textures": "textures/items/arctic_helmet"
+        },
+        "arctic_chestplate": {
+            "textures": "textures/items/arctic_chestplate"
+        },
+        "arctic_leggings": {
+            "textures": "textures/items/arctic_leggings"
+        },
+        "arctic_boots": {
+            "textures": "textures/items/arctic_boots"
+        },
+        "twilight_scepter": {
+            "textures": "textures/items/twilight_scepter"
+        },
+        "lifedrain_scepter": {
+            "textures": "textures/items/lifedrain_scepter"
+        },
+        "zombie_scepter": {
+            "textures": "textures/items/zombie_scepter"
+        },
+        "fortification_scepter": {
+            "textures": "textures/items/fortification_scepter"
+        },
+        "triple_bow": {
+            "textures": "textures/items/triple_bow"
+        },
+        "seeker_bow": {
+            "textures": "textures/items/seeker_bow"
+        },
+        "ice_bow": {
+            "textures": "textures/items/ice_bow"
+        },
+        "ender_bow": {
+            "textures": "textures/items/ender_bow"
+        }
+    }
+}

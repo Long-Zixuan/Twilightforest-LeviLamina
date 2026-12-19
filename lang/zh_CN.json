@@ -80,13 +80,5 @@
     "item.twilightforest.ice_bow.name": "寒冰弓",
     "item.twilightforest.ender_bow.name": "末影弓",
     "entity.twilightforest:lich.name": "巫妖王",
-    "entity.twilightforest:naga.name": "娜迦",
-    "entity.twilightforest:boar.name": "野猪",
-    "entity.twilightforest:raven.name": "渡鸦",
-    "entity.twilightforest:deer.name": "鹿",
-    "entity.twilightforest:squirrel.name": "松鼠",
-    "entity.twilightforest:tiny_bird.name": "小鸟",
-    "entity.twilightforest:bighorn.name": "大角羊",
-    "entity.twilightforest:dwarf_rabbit.name": "矮兔",
-    "entity.twilightforest:penguin.name": "企鹅"
+    "entity.twilightforest:naga.name": "娜迦"
 }

@@ -55,9 +55,6 @@ std::optional<BlockPos> findNearestStructure(int fromX, int fromZ, bool tower);
 // 处理排队中的 BOSS 生成
 void flushPendingBossSpawns(Level& level);
 
-// 处理排队中的被动生物生成（森林里的野猪等）
-void flushPendingPassiveSpawns(Level& level);
-
 // 立刻生成一个 BOSS（调试命令用）
 bool spawnBossNow(Level& level, Dimension& dimension, Vec3 const& pos, bool lich);
 

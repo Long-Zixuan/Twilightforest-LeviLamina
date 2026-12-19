@@ -210,9 +210,6 @@ bool TwilightForest::enable() {
                 // 排队的 BOSS 生成（区块生成阶段不能直接 addEntity）
                 worldgen::flushPendingBossSpawns(level);
 
-                // 排队的被动生物生成（森林里的野猪等）
-                worldgen::flushPendingPassiveSpawns(level);
-
                 // 娜迦 / 巫妖的特殊行为
                 bossai::tick(level);
             }

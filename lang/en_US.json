@@ -80,13 +80,5 @@
     "item.twilightforest.ice_bow.name": "Ice Bow",
     "item.twilightforest.ender_bow.name": "Ender Bow",
     "entity.twilightforest:lich.name": "Lich",
-    "entity.twilightforest:naga.name": "Naga",
-    "entity.twilightforest:boar.name": "Wild Boar",
-    "entity.twilightforest:raven.name": "Raven",
-    "entity.twilightforest:deer.name": "Wild Deer",
-    "entity.twilightforest:squirrel.name": "Squirrel",
-    "entity.twilightforest:tiny_bird.name": "Tiny Bird",
-    "entity.twilightforest:bighorn.name": "Bighorn Sheep",
-    "entity.twilightforest:dwarf_rabbit.name": "Dwarf Rabbit",
-    "entity.twilightforest:penguin.name": "Penguin"
+    "entity.twilightforest:naga.name": "Naga"
 }

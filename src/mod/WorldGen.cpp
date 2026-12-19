@@ -11,6 +11,8 @@
 
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/block/Block.h"
+#include "mc/world/level/block/actor/SignBlockActor.h"
+#include "mc/world/level/block/actor/SignTextSide.h"
 #include "mc/world/level/dimension/Dimension.h"
 
 #include "mc/deps/core/math/Vec2.h"
@@ -38,7 +40,7 @@ constexpr int kBedrockY    = -32; // 原版维度 min_y = -32
 constexpr int kSeaLevel    = 0;   // 原版 sea_level = 0
 constexpr int kMaxSurface  = 120; // 原版 final_plateau 顶部约 107，留余量
 constexpr int kDirtLayers  = 3;   // 草方块下面固定 3 层泥土
-constexpr int kMaxTreeAttempts = 3;
+constexpr int kMaxTreeAttempts = 6;
 
 // ---------------------------------------------------------------- 伪随机
 uint64_t hash64(int64_t x, int64_t z, uint64_t seed) {
@@ -219,46 +221,45 @@ void flattenArea(BlockSource& src, int cx, int cz, int radius, int groundY, int 
 void addCourtyardDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY);
 void addTowerDetails(BlockSource& src, Blocks const& b, int cx, int cz, int groundY, int H);
 
-// ---------------------------------------------------------------- 原版噪声（2D Perlin + FBM，近似 vanilla surface/ridge 噪声）
+// ---------------------------------------------------------------- 原版噪声（2D 梯度噪声，频率对齐 vanilla surface/ridge）
 float perlin2(float x, float z, uint64_t seed) {
     int const ix = static_cast<int>(std::floor(x));
     int const iz = static_cast<int>(std::floor(z));
     float const fx = x - static_cast<float>(ix);
     float const fz = z - static_cast<float>(iz);
     auto grad = [&](int gx, int gz, float dx, float dz) {
-        uint64_t const h = hash64(gx, gz, seed);
+        uint64_t const h  = hash64(gx, gz, seed);
         float const    g1 = (h & 1) ? 1.0f : -1.0f;
         float const    g2 = (h & 2) ? 1.0f : -1.0f;
-        return g1 * dx + g2 * dz;
+        return (g1 * dx + g2 * dz) * 0.5f; // grad ∈ [-2,2] → 缩到 [-1,1]
     };
     float const u = fx * fx * (3.0f - 2.0f * fx);
     float const v = fz * fz * (3.0f - 2.0f * fz);
     float const a = grad(ix, iz, fx, fz) + (grad(ix + 1, iz, fx - 1.0f, fz) - grad(ix, iz, fx, fz)) * u;
     float const b = grad(ix, iz + 1, fx, fz - 1.0f) + (grad(ix + 1, iz + 1, fx - 1.0f, fz - 1.0f) - grad(ix, iz + 1, fx, fz - 1.0f)) * u;
-    return a + (b - a) * v;
+    return a + (b - a) * v; // [-1, 1]
 }
 
-float fbm2(float x, float z, uint64_t seed, int octaves) {
+// 原版 NormalNoise：多 octave 求和（surface/ridge 的 amplitudes 全为 1，直接平均）
+float normalNoise2(float x, float z, uint64_t seed, int firstOctave, int octaves) {
     float sum = 0.0f;
-    float amp = 1.0f;
-    float freq = 1.0f;
-    float norm = 0.0f;
     for (int i = 0; i < octaves; ++i) {
-        sum += perlin2(x * freq, z * freq, seed + static_cast<uint64_t>(i)) * amp;
-        norm += amp;
-        amp *= 0.5f;
-        freq *= 2.0f;
+        float const freq = std::pow(2.0f, static_cast<float>(firstOctave + i));
+        sum += perlin2(x * freq, z * freq, seed + static_cast<uint64_t>(i));
     }
-    return sum / norm; // [-1, 1]
+    return sum / static_cast<float>(octaves); // [-1, 1]
 }
 
-// 原版 forested_terrain 的 noise_factor（ridge + surface 组合）
+// 原版 forested_terrain 的 noise_factor（ridge + surface 组合，频率对齐 vanilla）
 float terrainNoiseFactor(int x, int z) {
     float const fx = static_cast<float>(x);
     float const fz = static_cast<float>(z);
-    float const surface1 = fbm2(fx * 0.012f, fz * 0.012f, 0x9E3779B9u, 2);
-    float const ridge1    = fbm2(fx * 0.004f, fz * 0.004f, 0x1457A3C1u, 3);
-    float const ridge4    = fbm2(fx * 0.016f, fz * 0.016f, 0x2A2A2A2Au, 3);
+    // surface：firstOctave -6，2 octaves（1/64, 1/32）
+    float const surface1 = normalNoise2(fx, fz, 0x11111111u, -6, 2);
+    // ridge：firstOctave -7，4 octaves（1/128, 1/64, 1/32, 1/16）
+    float const ridge1 = normalNoise2(fx, fz, 0x22222222u, -7, 4);
+    // ridge，xz_scale=4
+    float const ridge4 = normalNoise2(fx * 4.0f, fz * 4.0f, 0x22222222u, -7, 4);
     float const s = std::min(1.0f, std::max(0.0f, 0.5f + 0.5f * surface1));
     float const termA = (0.5f + 0.5f * ridge1) * (1.0f - s);
     float const termB = (0.5f + 0.5f * ridge4) * s;
@@ -509,6 +510,7 @@ void buildDarkOak(BlockSource& src, Blocks const& b, int x, int groundY, int z, 
     buildSpheroidCanopy(src, lv, x, groundY + height, z, 4.5f, 2.25f, 0.45f);
 }
 
+// 原版 CanopyMushroomFeature 的大型蘑菇：高茎 9-13 + 顶部大平帽 + 3-5 根斜枝（枝头带小帽）
 void buildMushroom(BlockSource& src, Blocks const& b, int x, int groundY, int z, Rng& rng) {
     if (b.mushroomStem == nullptr) {
         return;
@@ -517,19 +519,48 @@ void buildMushroom(BlockSource& src, Blocks const& b, int x, int groundY, int z,
     if (cap == nullptr) {
         cap = b.mushroomStem;
     }
-    int const height = rng.range(4, 7);
+
+    int const height = 9 + rng.range(0, 4);
     for (int i = 1; i <= height; ++i) {
         put(src, x, groundY + i, z, b.mushroomStem);
     }
+
     int const topY = groundY + height;
+
+    // 顶部平帽：半径 2（四角切掉），再往上收成 3x3
     for (int dx = -2; dx <= 2; ++dx) {
         for (int dz = -2; dz <= 2; ++dz) {
+            if (std::abs(dx) == 2 && std::abs(dz) == 2) {
+                continue;
+            }
             putIfAir(src, x + dx, topY, z + dz, cap);
         }
     }
     for (int dx = -1; dx <= 1; ++dx) {
         for (int dz = -1; dz <= 1; ++dz) {
-            putIfAir(src, x + dx, topY - 1, z + dz, cap);
+            putIfAir(src, x + dx, topY + 1, z + dz, cap);
+        }
+    }
+
+    // 斜枝，从高处斜向伸出，枝头带小帽
+    int const branches = rng.range(3, 5);
+    for (int bi = 0; bi < branches; ++bi) {
+        int const bx = (rng.chance(50) ? 1 : -1);
+        int const bz = (rng.chance(50) ? 1 : -1);
+        int const by = height - 6 + bi;
+        int const len = rng.range(3, 5);
+        int       cx = x;
+        int       cz = z;
+        for (int j = 1; j <= len; ++j) {
+            cx += bx;
+            cz += bz;
+            putIfAir(src, cx, groundY + by + j, cz, b.mushroomStem);
+        }
+        int const endY = groundY + by + len;
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int dz = -1; dz <= 1; ++dz) {
+                putIfAir(src, cx + dx, endY, cz + dz, cap);
+            }
         }
     }
 }
@@ -592,7 +623,7 @@ void generateColumn(BlockSource& src, Blocks const& b, int x, int z, Biome biome
         return;
     }
 
-    // 表层方块：对齐原版 surface_rule（原版蘑菇森林是草方块，不是菌丝）
+    // 表层方块：对齐原版 surface_rule（不再用方块近似草地颜色）
     Block const* surface = b.grass;
     switch (biome) {
     case Biome::Highlands:
@@ -642,7 +673,7 @@ void decorateGround(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, B
 
         auto const& surfName = src.getBlock(BlockPos{x, h, z}).getTypeName();
         bool const  growable = surfName == "minecraft:grass_block" || surfName == "minecraft:podzol"
-                            || surfName == "minecraft:mycelium";
+                            || surfName == "minecraft:mycelium" || surfName == "minecraft:dirt";
         if (!growable) {
             continue;
         }
@@ -650,7 +681,7 @@ void decorateGround(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, B
             continue;
         }
 
-        if (biome == Biome::Swamp || biome == Biome::FireSwamp) {
+        if (biome == Biome::Swamp) {
             if (rng.chance(35) && b.sugarCane != nullptr) {
                 bool waterNear = false;
                 for (int d = 0; d < 4; ++d) {
@@ -669,13 +700,54 @@ void decorateGround(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, B
             continue;
         }
 
+        if (biome == Biome::FireSwamp) {
+            // 原版 fire_jet + smoker：火焰喷射口（用篝火近似）
+            Block const* campfire = blockById("minecraft:campfire");
+            if (rng.chance(20) && campfire != nullptr) {
+                put(src, x, h + 1, z, campfire);
+            } else if (rng.chance(30)) {
+                Block const* brown = blockById("minecraft:brown_mushroom");
+                if (brown != nullptr) {
+                    put(src, x, h + 1, z, brown);
+                }
+            }
+            continue;
+        }
+
+        if (biome == Biome::FireflyForest) {
+            // 原版 firefly / lamppost：发光点
+            Block const* glow = blockById("minecraft:glowstone");
+            if (rng.chance(22) && glow != nullptr) {
+                put(src, x, h + 1, z, glow);
+            } else {
+                put(src, x, h + 1, z, b.grassTuft);
+            }
+            continue;
+        }
+
+        if (biome == Biome::EnchantedForest) {
+            // 原版 dense_ferns / fiddlehead：蕨类
+            Block const* fern = blockById("minecraft:fern");
+            if (rng.chance(70) && fern != nullptr) {
+                put(src, x, h + 1, z, fern);
+            } else {
+                put(src, x, h + 1, z, b.grassTuft);
+            }
+            continue;
+        }
+
         if (biome == Biome::MushroomForest || biome == Biome::DenseMushroomForest) {
             put(src, x, h + 1, z, rng.chance(50) ? blockById("minecraft:red_mushroom") : blockById("minecraft:brown_mushroom"));
             continue;
         }
 
         if (biome == Biome::DarkForest || biome == Biome::DarkForestCenter || biome == Biome::SpookyForest) {
-            put(src, x, h + 1, z, rng.chance(50) ? blockById("minecraft:red_mushroom") : b.grassTuft);
+            // 原版有 dark_dead_bushes / dark_mushglooms / 蘑菇
+            if (rng.chance(40) && b.deadBush != nullptr) {
+                put(src, x, h + 1, z, b.deadBush);
+            } else {
+                put(src, x, h + 1, z, rng.chance(50) ? blockById("minecraft:red_mushroom") : b.grassTuft);
+            }
             continue;
         }
 
@@ -712,21 +784,21 @@ void decorateTrees(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, Bi
     // 每群系的种树概率
     int chance = 45;
     switch (biome) {
-    case Biome::DenseForest:            chance = 90; break;
+    case Biome::DenseForest:            chance = 95; break;
     case Biome::Forest:
     case Biome::FireflyForest:
     case Biome::EnchantedForest:        chance = 70; break;
     case Biome::DarkForest:
-    case Biome::DarkForestCenter:       chance = 60; break;
+    case Biome::DarkForestCenter:       chance = 95; break;
     case Biome::MushroomForest:
-    case Biome::DenseMushroomForest:    chance = 40; break;
-    case Biome::OakSavannah:            chance = 25; break;
-    case Biome::SpookyForest:           chance = 50; break;
+    case Biome::DenseMushroomForest:    chance = 50; break;
+    case Biome::OakSavannah:            chance = 30; break;
+    case Biome::SpookyForest:           chance = 55; break;
     case Biome::SnowyForest:
-    case Biome::Glacier:                chance = 85; break;
+    case Biome::Glacier:                chance = 80; break;
     case Biome::Highlands:              chance = 55; break;
     case Biome::Swamp:
-    case Biome::FireSwamp:              chance = 40; break;
+    case Biome::FireSwamp:              chance = 45; break;
     case Biome::Clearing:               chance = 5;  break;
     case Biome::FinalPlateau:
     case Biome::Thornlands:             chance = 0;  break;
@@ -759,7 +831,7 @@ void decorateTrees(BlockSource& src, Blocks const& b, int chunkX, int chunkZ, Bi
 
         switch (biome) {
         case Biome::EnchantedForest:
-            buildMagicTree(src, b.timeLog, b.timeLv, x, h, z, rng);
+            buildMagicTree(src, b.transLog, b.transLv, x, h, z, rng);
             break;
         case Biome::FireflyForest:
             buildMagicTree(src, b.sortLog, b.sortLv, x, h, z, rng);
@@ -822,26 +894,6 @@ struct PendingBossSpawn {
 };
 
 std::vector<PendingBossSpawn> gPendingBossSpawns;
-
-struct PendingPassiveSpawn {
-    DimensionType dimensionType{};
-    int           x = 0;
-    int           y = 0;
-    int           z = 0;
-    std::string   id;
-};
-
-std::vector<PendingPassiveSpawn> gPendingPassiveSpawns;
-
-void queuePassiveSpawn(Dimension& dim, int x, int y, int z, std::string_view id) {
-    PendingPassiveSpawn request{};
-    request.dimensionType = dim.getDimensionId();
-    request.x            = x;
-    request.y            = y;
-    request.z            = z;
-    request.id           = std::string{id};
-    gPendingPassiveSpawns.push_back(request);
-}
 
 void spawnBoss(Dimension& dim, BlockSource& src, int x, int y, int z, std::string_view id) {
     // During chunk generation entities added to the level are dropped, so queue
@@ -1078,6 +1130,25 @@ void addTowerDetails(BlockSource& src, Blocks const& b, int cx, int cz, int grou
     }
 }
 
+// 在应生成 BOSS 建筑的地方放一块告示牌（建筑名称 + 暂未实现）
+void placeBossSign(BlockSource& src, int x, int groundY, int z, std::string_view line1, std::string_view line2) {
+    Block const* signBlock = blockById("minecraft:oak_sign");
+    if (signBlock == nullptr) {
+        signBlock = blockById("minecraft:standing_sign");
+    }
+    if (signBlock == nullptr) {
+        return;
+    }
+    BlockPos const pos{x, groundY + 1, z};
+    src.setBlockAndRetainCompatibleBlockActor(pos, *signBlock, 3);
+    BlockActor* be = src.getBlockEntity(pos);
+    if (be == nullptr) {
+        return;
+    }
+    auto* sign = reinterpret_cast<SignBlockActor*>(be);
+    sign->setMessageForServerScripingOnly(SignTextSide::Front, std::string{line1} + "\n" + std::string{line2}, "");
+}
+
 void maybeBuildStructure(Dimension& dim, BlockSource& src, Blocks const& b, int chunkX, int chunkZ) {
     if (((chunkX % kCellChunks) + kCellChunks) % kCellChunks != kCellChunks / 2
         || ((chunkZ % kCellChunks) + kCellChunks) % kCellChunks != kCellChunks / 2) {
@@ -1087,36 +1158,49 @@ void maybeBuildStructure(Dimension& dim, BlockSource& src, Blocks const& b, int 
     int const x = chunkX * 16 + 8;
     int const z = chunkZ * 16 + 8;
 
+    int const groundY = surfaceYFor(x, z);
+    int const cellX = cellIndexOf(x);
+    int const cellZ = cellIndexOf(z);
+    Biome const biome = biomeAt(x, z);
+
     // 中心或周围一圈任意一处是森林就算数（避免正好压在群系边界上）
-    bool forest = isForestBiome(biomeAt(x, z));
+    bool forest = isForestBiome(biome);
     for (int dx = -16; dx <= 16 && !forest; dx += 16) {
         for (int dz = -16; dz <= 16 && !forest; dz += 16) {
             forest = isForestBiome(biomeAt(x + dx, z + dz));
         }
     }
-    if (!forest) {
+
+    if (forest) {
+        bool const tower = structureIsTower(cellX, cellZ);
+        TwilightForest::getInstance().getSelf().getLogger().info(
+            "landmark cell {} {} -> {} at {} {} y {}",
+            cellX,
+            cellZ,
+            tower ? "lich tower" : "naga courtyard",
+            x,
+            z,
+            groundY
+        );
+        if (tower) {
+            buildLichTower(dim, src, b, x, z, groundY);
+        } else {
+            buildNagaCourtyard(dim, src, b, x, z, groundY);
+        }
         return;
     }
 
-    int const groundY = surfaceYFor(x, z);
-    int const cellX = cellIndexOf(x);
-    int const cellZ = cellIndexOf(z);
-
-    bool const tower = structureIsTower(cellX, cellZ);
-    TwilightForest::getInstance().getSelf().getLogger().info(
-        "landmark cell {} {} -> {} at {} {} y {}",
-        cellX,
-        cellZ,
-        tower ? "lich tower" : "naga courtyard",
-        x,
-        z,
-        groundY
-    );
-    if (tower) {
-        buildLichTower(dim, src, b, x, z, groundY);
-    } else {
-        buildNagaCourtyard(dim, src, b, x, z, groundY);
+    // 其余 4 个 BOSS 建筑：在对应群系的 cell 中心放告示牌
+    std::string_view name;
+    switch (biome) {
+    case Biome::Swamp: name = "米诺菇迷宫"; break;
+    case Biome::FireSwamp: name = "九头蛇巢穴"; break;
+    case Biome::Glacier: name = "极光宫殿"; break;
+    case Biome::DarkForest:
+    case Biome::DarkForestCenter: name = "高塔"; break;
+    default: return;
     }
+    placeBossSign(src, x, groundY, z, name, "暂未实现");
 }
 
 // ---------------------------------------------------------------- 其余 BOSS 建筑（待实现）
@@ -1144,9 +1228,15 @@ void ensureChunk(Dimension& dim, int chunkX, int chunkZ) {
         return;
     }
 
+    // 已经生成过的区块（有基岩）→ 生成器和修饰器都不做任何更改
+    if (!src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir()) {
+        done.insert(key);
+        return;
+    }
+
     Blocks const b = loadBlocks();
 
-    // 总是重新铺设地形（不考虑旧存档兼容）
+    // 铺设地形
     for (int lx = 0; lx < 16; ++lx) {
         for (int lz = 0; lz < 16; ++lz) {
             int const x = chunkX * 16 + lx;
@@ -1165,32 +1255,7 @@ void ensureChunk(Dimension& dim, int chunkX, int chunkZ) {
     // landmark structures (naga courtyard / lich tower), forest biome only
     maybeBuildStructure(dim, src, b, chunkX, chunkZ);
 
-    // 森林群系里偶发生成被动生物（鹿/野猪/松鼠/渡鸦/小鸟），由 level tick 实际落位
-    if (isForestBiome(centerBiome) && decorRng.chance(20)) {
-        int const px = chunkX * 16 + decorRng.range(0, 15);
-        int const pz = chunkZ * 16 + decorRng.range(0, 15);
-
-        char const* mob;
-        switch (decorRng.range(0, 10)) {
-        case 0:
-        case 1:
-        case 2: mob = "twilightforest:deer"; break;
-        case 3:
-        case 4:
-        case 5: mob = "twilightforest:boar"; break;
-        case 6: mob = "twilightforest:squirrel"; break;
-        case 7: mob = "twilightforest:raven"; break;
-        case 8: mob = "twilightforest:bighorn"; break;
-        case 9: mob = "twilightforest:dwarf_rabbit"; break;
-        default: mob = "twilightforest:tiny_bird"; break;
-        }
-
-        queuePassiveSpawn(dim, px, surfaceYFor(px, pz) + 1, pz, mob);
-    }
-
-    if (!src.getBlock(BlockPos{chunkX * 16 + 8, kBedrockY, chunkZ * 16 + 8}).isAir()) {
-        done.insert(key);
-    }
+    done.insert(key);
 }
 
 void ensureAround(Dimension& dim, BlockPos const& center, int budget) {
@@ -1289,62 +1354,6 @@ void flushPendingBossSpawns(Level& level) {
             static_cast<float>(request.z) + 0.5f
         };
         spawnBossNow(level, *dimension, where, request.lich);
-    }
-}
-
-bool spawnPassiveNow(Level& level, Dimension& dimension, Vec3 const& pos, std::string_view id) {
-    BlockSource& src = dimension.getBlockSourceFromMainChunkSource();
-    ActorDefinitionIdentifier const ident{std::string{id}};
-    auto entity = level.getActorFactory().createSpawnedActor(ident, nullptr, pos, Vec2{0.0f, 0.0f});
-    if (!entity) {
-        return false;
-    }
-    return level.addEntity(src, std::move(entity)) != nullptr;
-}
-
-void flushPendingPassiveSpawns(Level& level) {
-    if (gPendingPassiveSpawns.empty()) {
-        return;
-    }
-
-    std::vector<PendingPassiveSpawn> pending;
-    pending.swap(gPendingPassiveSpawns);
-
-    for (auto request : pending) {
-        auto dimension = level.getOrCreateDimension(request.dimensionType).lock();
-        if (!dimension) {
-            continue;
-        }
-
-        // 有玩家靠近才生成，避免在未加载区块生成实体
-        bool near = false;
-        for (Actor* actor : level.getRuntimeActorList()) {
-            if (actor == nullptr || !actor->isPlayer()) {
-                continue;
-            }
-            if (actor->getDimension().getDimensionId() != request.dimensionType) {
-                continue;
-            }
-            Vec3 const& p  = actor->getPosition();
-            float       dx = p.x - static_cast<float>(request.x);
-            float       dz = p.z - static_cast<float>(request.z);
-            if (dx * dx + dz * dz < 64.0f * 64.0f) {
-                near = true;
-                break;
-            }
-        }
-
-        if (!near) {
-            gPendingPassiveSpawns.push_back(request);
-            continue;
-        }
-
-        Vec3 const where{
-            static_cast<float>(request.x) + 0.5f,
-            static_cast<float>(request.y),
-            static_cast<float>(request.z) + 0.5f
-        };
-        spawnPassiveNow(level, *dimension, where, request.id);
     }
 }
 
